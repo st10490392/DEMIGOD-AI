@@ -26,7 +26,7 @@ Test harness (`tests/helpers.ts`) builds the real Express app with injected fake
 - `FakeAIProvider` — scripted replies,
 - `makeTestStrategy` — emits a BUY for pipeline tests (**contains no trading rules**).
 
-Suites: `risk`, `strategy`, `ai-validation`, `auth`, `licensing`, `admin`, `scanner`, `execution`, `demi-history-notifications`, `platform`.
+Suites: `risk`, `strategy`, `ai-validation`, `auth`, `security` (lockout, TOTP/MFA, audit immutability), `licensing`, `admin`, `scanner`, `execution`, `demi-history-notifications`, `platform`.
 
 ## Type checking & builds
 
@@ -51,7 +51,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, tests on SQLite and PostgreSQL, 
 | Area | Endpoints |
 |---|---|
 | Health | `GET /api/health`, `GET /api/system/public`, `GET /api/system/status` |
-| Auth | `POST /api/auth/{register,login,logout,change-password}`, `GET /api/auth/me` |
+| Auth | `POST /api/auth/{register,login,logout,change-password}`, `POST /api/auth/mfa/{verify,setup,enable,disable}`, `GET /api/auth/me` |
 | Licence | `GET /api/licence/status`, `POST /api/licence/activate`, `POST /api/licence/activations/:id/deactivate` |
 | Analysis | `GET /api/market/symbols`, `GET /api/market/candles`, `POST /api/scanner/scan`, `POST /api/scanner/chart`, `GET /api/scans[/:id]`, `POST /api/risk/assess` |
 | Signals | `GET /api/signals[/:id]`, `GET /api/signals/stats`, `POST /api/signals/manual`, `POST /api/signals/:id/{approve,reject,cancel,outcome}` |

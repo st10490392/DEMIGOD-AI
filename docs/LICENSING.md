@@ -69,7 +69,7 @@ On the production server (or any machine with the production `DATABASE_URL` and 
    ```bash
    npm run cli:prod -- issue-licence --type FOUNDER --email <owner email> --devices 5
    ```
-   Or: sign in as the CodePhantom admin → **CodePhantom Admin → Licences → Issue licence**, type **FOUNDER (lifetime)**, enter the owner's email and device limit.
+   Or: sign in as the CodePhantom admin (enrol two-factor authentication first — required for the admin console in production) → **CodePhantom Admin → Licences → Issue licence**, type **FOUNDER (lifetime)**, enter the owner's email and device limit.
 3. Copy the `DMG-…` key from the output (shown once) and deliver it to the owner over a secure channel.
 4. The owner registers/signs in with that email, opens **Licence**, and enters the key on each device (up to the device limit).
 5. Verify under **Admin → Licences** (`FOUNDER · LIFETIME · Never`) and **Admin → Audit** (`licence.issued_founder`, `licence.device_activated`).

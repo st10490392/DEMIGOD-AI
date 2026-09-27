@@ -1,0 +1,169 @@
+import webpush from 'web-push';
+import { AnthropicProvider } from './ai/anthropic';
+import { ChartAnalysisService } from './ai/chart-analysis';
+import { NotConfiguredAIProvider, type AIProvider } from './ai/provider';
+import { AuditService } from './audit/service';
+import { AuthService } from './auth/service';
+import { BridgeService } from './bridge/service';
+import type { AppConfig } from './config';
+import { createDatabase, migrateToLatest, type DB } from './db/database';
+import { DemiContextBuilder, DemiService } from './demi/service';
+import { Mt5BridgeAdapter, PaperExecutionAdapter } from './execution/adapters';
+import { ExecutionService } from './execution/service';
+import { FlagService } from './flags/service';
+import { LicensingService } from './licensing/service';
+import { createLogger, type Logger } from './logger';
+import { NotConfiguredMarketDataProvider, TwelveDataProvider } from './market-data/providers';
+import { MarketDataService } from './market-data/service';
+import type { MarketDataProvider } from './market-data/types';
+import { NotificationService, PushSubscriptionStore, WebPushChannel, type NotificationChannel } from './notifications/service';
+import { ScannerScheduler } from './scanner/scheduler';
+import { ScannerService } from './scanner/service';
+import { SettingsService } from './settings/service';
+import { SignalService } from './signals/service';
+import type { StrategyEngine } from './strategy/contract';
+import { ENGINES, StrategyRegistry } from './strategy/registry';
+
+export interface AppContext {
+  config: AppConfig;
+  db: DB;
+  logger: Logger;
+  audit: AuditService;
+  flags: FlagService;
+  auth: AuthService;
+  licensing: LicensingService;
+  marketData: MarketDataService;
+  strategies: StrategyRegistry;
+  signals: SignalService;
+  settings: SettingsService;
+  notifications: NotificationService;
+  pushStore: PushSubscriptionStore;
+  pushChannel: WebPushChannel;
+  ai: AIProvider;
+  chartAnalysis: ChartAnalysisService;
+  scanner: ScannerService;
+  scheduler: ScannerScheduler;
+  demi: DemiService;
+  execution: ExecutionService;
+  bridge: BridgeService;
+  close(): Promise<void>;
+}
+
+export interface ContextOverrides {
+  db?: DB;
+  logger?: Logger;
+  marketDataProvider?: MarketDataProvider;
+  aiProvider?: AIProvider;
+  strategies?: StrategyEngine[];
+  extraChannels?: NotificationChannel[];
+  now?: () => Date;
+}
+
+export async function createContext(config: AppConfig, o: ContextOverrides = {}): Promise<AppContext> {
+  const logger = o.logger ?? createLogger(config.LOG_LEVEL, config.NODE_ENV === 'test');
+  const db = o.db ?? (await createDatabase(config.DATABASE_URL));
+  await migrateToLatest(db);
+
+  const audit = new AuditService(db, logger);
+  const flags = new FlagService(db, config, audit);
+  const auth = new AuthService(db, config, flags, audit);
+  const licensing = new LicensingService(db, config, audit);
+
+  const provider =
+    o.marketDataProvider ??
+    (config.MARKET_DATA_PROVIDER === 'twelvedata' && config.TWELVEDATA_API_KEY ? new TwelveDataProvider(config.TWELVEDATA_API_KEY) : new NotConfiguredMarketDataProvider());
+  const marketData = new MarketDataService(provider, { staleAfterCandles: config.MARKET_DATA_STALE_CANDLES, symbolOverrides: config.symbolMap, now: o.now });
+
+  const strategies = new StrategyRegistry(db, audit, o.strategies ?? ENGINES, config.STRATEGY_ID);
+  await strategies.init();
+
+  const signals = new SignalService(db, audit, { expiryCandles: config.SIGNAL_EXPIRY_CANDLES, now: o.now });
+  const settings = new SettingsService(db, flags);
+
+  const pushStore = new PushSubscriptionStore(db);
+  const pushChannel = new WebPushChannel(pushStore, logger, webpush, { publicKey: config.VAPID_PUBLIC_KEY, privateKey: config.VAPID_PRIVATE_KEY, subject: config.VAPID_SUBJECT });
+  const notifications = new NotificationService(db, logger, [pushChannel, ...(o.extraChannels ?? [])]);
+
+  const ai =
+    o.aiProvider ??
+    (config.AI_PROVIDER === 'anthropic' && config.ANTHROPIC_API_KEY
+      ? new AnthropicProvider({ apiKey: config.ANTHROPIC_API_KEY, model: config.AI_MODEL, effort: config.AI_EFFORT, refusalFallback: config.AI_REFUSAL_FALLBACK, timeoutMs: config.AI_TIMEOUT_MS })
+      : new NotConfiguredAIProvider());
+  const chartAnalysis = new ChartAnalysisService(ai);
+
+  const scanner = new ScannerService({
+    db,
+    logger,
+    audit,
+    flags,
+    marketData,
+    strategies,
+    signals,
+    settings,
+    notifications,
+    chartAnalysis,
+    ai,
+    maxRiskPercent: config.MAX_RISK_PER_TRADE_PERCENT,
+    now: o.now,
+  });
+
+  const execution = new ExecutionService({
+    db,
+    logger,
+    audit,
+    flags,
+    signals,
+    settings,
+    notifications,
+    adapters: { PAPER: new PaperExecutionAdapter(marketData), LIVE: new Mt5BridgeAdapter() },
+    limits: {
+      maxRiskPercent: config.MAX_RISK_PER_TRADE_PERCENT,
+      maxOpenPositions: config.MAX_OPEN_POSITIONS,
+      maxSignalAgeMinutes: config.MAX_SIGNAL_AGE_MINUTES,
+      maxRequestSkewMinutes: 5,
+    },
+    now: o.now,
+  });
+
+  // AUTO mode hook: only fires when the user chose AUTO *and* the server flag allows it (checked again inside).
+  scanner.onSignal = async (userId, signal, userSettings) => {
+    if (userSettings.analysisMode !== 'AUTO') return;
+    try {
+      await execution.autoExecute(userId, signal);
+    } catch (e) {
+      logger.warn('auto.execution_rejected', { signalId: signal.id, error: (e as Error).message });
+    }
+  };
+
+  const scheduler = new ScannerScheduler({ scanner, settings, licensing, signals, flags, marketData, logger, intervalSeconds: config.SCANNER_INTERVAL_SECONDS });
+  const demi = new DemiService(db, ai, flags, new DemiContextBuilder(signals, strategies, marketData));
+  const bridge = new BridgeService(db, audit);
+
+  return {
+    config,
+    db,
+    logger,
+    audit,
+    flags,
+    auth,
+    licensing,
+    marketData,
+    strategies,
+    signals,
+    settings,
+    notifications,
+    pushStore,
+    pushChannel,
+    ai,
+    chartAnalysis,
+    scanner,
+    scheduler,
+    demi,
+    execution,
+    bridge,
+    async close() {
+      scheduler.stop();
+      await db.destroy();
+    },
+  };
+}

@@ -1,0 +1,9 @@
+{
+  "name": "demigod-ai",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {"dev":"vite","build":"tsc -b && vite build","preview":"vite preview","server":"tsx backend/index.ts"},
+  "dependencies": {"cors":"^2.8.5","express":"^5.1.0","lucide-react":"^0.468.0","react":"^19.1.1","react-dom":"^19.1.1"},
+  "devDependencies": {"@types/cors":"^2.8.19","@types/express":"^5.0.3","@types/node":"^24.3.0","@types/react":"^19.1.12","@types/react-dom":"^19.1.9","@vitejs/plugin-react":"^5.0.2","tsx":"^4.20.5","typescript":"^5.9.2","vite":"^7.1.3"}
+}

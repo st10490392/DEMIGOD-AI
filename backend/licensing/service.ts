@@ -8,7 +8,7 @@ import {
 } from '../../shared/domain';
 import type { AuditActor, AuditService } from '../audit/service';
 import type { AppConfig } from '../config';
-import type { DB } from '../db/database';
+import { isPostgres, type DB } from '../db/database';
 import type { LicencesTable } from '../db/schema';
 import { AppError } from '../errors';
 import { nowIso, parseJson, uuid } from '../util';
@@ -133,6 +133,9 @@ export class LicensingService {
     }
 
     await this.db.transaction().execute(async (trx) => {
+      // PostgreSQL: lock the licence row so concurrent activations cannot exceed max_devices.
+      // (SQLite serialises write transactions on its single connection.)
+      if (isPostgres(this.db)) await trx.selectFrom('licences').select('id').where('id', '=', licence.id).forUpdate().execute();
       if (!licence.user_id) {
         // Bind the licence to this account. Conditional update prevents two accounts racing for the same key.
         const res = await trx

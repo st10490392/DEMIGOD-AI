@@ -7,6 +7,7 @@ export interface Me {
   user: { id: string; email: string; displayName: string; role: Role };
   permissions: string[];
   licence: LicenceStatusDTO;
+  mfa: { enabled: boolean; verified: boolean; requiredForStaff: boolean };
 }
 
 interface AuthState {
@@ -15,7 +16,9 @@ interface AuthState {
   loading: boolean;
   error: ApiError | null;
   refresh(): Promise<void>;
-  login(email: string, password: string): Promise<void>;
+  /** Returns a challenge token when a TOTP code is required, otherwise null (signed in). */
+  login(email: string, password: string): Promise<string | null>;
+  verifyMfa(challengeToken: string, code: string): Promise<void>;
   logout(): Promise<void>;
   can(permission: string): boolean;
   isStaff: boolean;
@@ -51,7 +54,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      await post('/auth/login', { email, password });
+      const r = await post<{ mfaRequired: boolean; challengeToken?: string }>('/auth/login', { email, password });
+      if (r.mfaRequired && r.challengeToken) return r.challengeToken;
+      await refresh();
+      return null;
+    },
+    [refresh],
+  );
+
+  const verifyMfa = useCallback(
+    async (challengeToken: string, code: string) => {
+      await post('/auth/mfa/verify', { challengeToken, code });
       await refresh();
     },
     [refresh],
@@ -72,12 +85,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       refresh,
       login,
+      verifyMfa,
       logout,
       can: (p) => !!me?.permissions.includes(p),
       isStaff,
       licensed: me?.licence.state === 'ACTIVE' || me?.licence.state === 'STAFF',
     };
-  }, [me, status, loading, error, refresh, login, logout]);
+  }, [me, status, loading, error, refresh, login, verifyMfa, logout]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

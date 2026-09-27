@@ -3,6 +3,8 @@
 //   npm run cli -- create-admin --email ops@codephantom.example --name "CodePhantom Ops" [--role CODEPHANTOM_ADMIN]
 //   npm run cli -- issue-licence --type FOUNDER --email owner@example.com [--devices 5] [--notes "..."]
 //   npm run cli -- list-licences
+//   npm run cli -- reset-mfa --email user@example.com      (lost authenticator; signs the user out everywhere)
+//   npm run cli -- unlock --email user@example.com         (clear a login lockout)
 // Passwords are read from DEMIGOD_ADMIN_PASSWORD or an interactive prompt — never from argv.
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
@@ -97,8 +99,20 @@ async function main() {
         break;
       }
 
+      case 'reset-mfa':
+        if (!values.email) throw new Error('--email is required');
+        await auth.resetMfa(CLI_ACTOR, values.email);
+        console.log(`Two-factor authentication removed for ${values.email}; all sessions revoked.`);
+        break;
+
+      case 'unlock':
+        if (!values.email) throw new Error('--email is required');
+        await auth.unlock(CLI_ACTOR, values.email);
+        console.log(`Login lockout cleared for ${values.email}.`);
+        break;
+
       default:
-        console.log('Commands: migrate | create-admin | issue-licence | list-licences');
+        console.log('Commands: migrate | create-admin | issue-licence | list-licences | reset-mfa | unlock');
         process.exitCode = 1;
     }
   } finally {

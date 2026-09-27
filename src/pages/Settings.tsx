@@ -149,6 +149,7 @@ export default function Settings() {
             <button className="secondary" disabled={!pw.current || pw.next.length < 10}>Change password</button>
           </form>
         </Panel>
+        <SecurityPanel />
         <Panel title="Licence & device" kicker="ENTITLEMENT" actions={<Link className="link" to="/activate">Manage →</Link>}>
           <p>State: <b>{me!.licence.state.replace(/_/g, ' ')}</b></p>
           <LicenceSummary status={me!.licence} />
@@ -159,5 +160,88 @@ export default function Settings() {
         </Panel>
       </div>
     </Page>
+  );
+}
+
+function SecurityPanel() {
+  const { me, refresh } = useAuth();
+  const [setup, setSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const mfa = me!.mfa;
+
+  async function run(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title="Two-factor authentication" kicker="SECURITY">
+      {mfa.requiredForStaff && !mfa.verified && <Notice tone="warn">Your role requires two-factor authentication before the CodePhantom Admin console can be used.</Notice>}
+      <p>
+        Status: <b>{mfa.enabled ? 'ENABLED' : 'NOT ENABLED'}</b>
+        {mfa.enabled && !mfa.verified && <span className="muted small"> — this session was not verified with a code; sign in again to use admin features.</span>}
+      </p>
+      {!mfa.enabled && !setup && (
+        <button className="secondary" disabled={busy} onClick={() => void run(async () => setSetup(await post<{ secret: string; otpauthUri: string }>('/auth/mfa/setup')))}>
+          Set up authenticator app
+        </button>
+      )}
+      {!mfa.enabled && setup && (
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              await post('/auth/mfa/enable', { code });
+              setSetup(null);
+              setCode('');
+              await refresh();
+            });
+          }}
+        >
+          <p className="muted small">
+            Add DEMIGOD to an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy…). On this phone, <a href={setup.otpauthUri}>open in authenticator app</a>, or enter this key manually:
+          </p>
+          <div className="token-box">
+            <code>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
+          </div>
+          <Field label="6-digit code from the app">
+            <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" />
+          </Field>
+          {error ? <FailureState error={error} compact /> : null}
+          <button className="primary" disabled={busy || code.length !== 6}>Enable two-factor authentication</button>
+        </form>
+      )}
+      {mfa.enabled && (
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              await post('/auth/mfa/disable', { password, code });
+              setPassword('');
+              setCode('');
+              await refresh();
+            });
+          }}
+        >
+          <Field label="Current password"><input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <Field label="Authentication code"><input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" /></Field>
+          {error ? <FailureState error={error} compact /> : null}
+          <button className="ghost danger" disabled={busy || !password || code.length !== 6}>Disable two-factor authentication</button>
+        </form>
+      )}
+      <p className="fine">Lost your authenticator? CodePhantom support can reset two-factor authentication after verifying your identity.</p>
+    </Panel>
   );
 }

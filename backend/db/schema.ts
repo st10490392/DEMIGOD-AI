@@ -12,6 +12,12 @@ export interface UsersTable {
   created_at: string;
   updated_at: string;
   last_login_at: string | null;
+  failed_login_count: number;
+  locked_until: string | null;
+  /** AES-256-GCM encrypted TOTP secret (see backend/auth/mfa.ts). */
+  mfa_secret: string | null;
+  mfa_enabled: number;
+  mfa_last_step: number | null;
 }
 
 export interface SessionsTable {
@@ -24,6 +30,7 @@ export interface SessionsTable {
   expires_at: string;
   last_seen_at: string;
   revoked_at: string | null;
+  mfa_verified: number;
 }
 
 export interface LicencesTable {

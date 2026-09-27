@@ -1,4 +1,4 @@
-import { Router, type Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { permissionsFor, isStaff } from '../../auth/permissions';
 import { toUserDTO } from '../../auth/service';
@@ -30,16 +30,46 @@ export function authRoutes(ctx: AppContext) {
     res.status(201).json({ user: toUserDTO(user) });
   });
 
+  const meta = (req: Request) => ({
+    installationId: req.header(INSTALLATION_HEADER) ?? undefined,
+    userAgent: req.header('user-agent') ?? undefined,
+    ip: req.ip ?? null,
+  });
+
   r.post('/login', authLimit, async (req, res) => {
     const body = parse(z.object({ email: z.string().max(200), password: z.string().max(200), tokenMode: z.enum(['cookie', 'bearer']).default('cookie') }).strict(), req.body);
-    const { token, user, expiresAt } = await ctx.auth.login(body.email, body.password, {
-      installationId: req.header(INSTALLATION_HEADER) ?? undefined,
-      userAgent: req.header('user-agent') ?? undefined,
-      ip: req.ip ?? null,
-    });
-    setCookie(res, token, expiresAt);
+    const result = await ctx.auth.login(body.email, body.password, meta(req));
+    if (result.mfaRequired) {
+      // Password accepted; no session exists until the TOTP code is verified.
+      return res.json({ mfaRequired: true, challengeToken: result.challengeToken });
+    }
+    setCookie(res, result.token, result.expiresAt);
     // Bearer tokens are only returned to clients that explicitly ask (native wrappers); browsers use the HttpOnly cookie.
-    res.json({ user: toUserDTO(user), permissions: permissionsFor(user.role), expiresAt, ...(body.tokenMode === 'bearer' ? { token } : {}) });
+    res.json({ mfaRequired: false, user: toUserDTO(result.user), permissions: permissionsFor(result.user.role), expiresAt: result.expiresAt, ...(body.tokenMode === 'bearer' ? { token: result.token } : {}) });
+  });
+
+  r.post('/mfa/verify', authLimit, async (req, res) => {
+    const body = parse(z.object({ challengeToken: z.string().min(10).max(500), code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.'), tokenMode: z.enum(['cookie', 'bearer']).default('cookie') }).strict(), req.body);
+    const { token, expiresAt, user } = await ctx.auth.completeMfaLogin(body.challengeToken, body.code, meta(req));
+    setCookie(res, token, expiresAt);
+    res.json({ mfaRequired: false, user: toUserDTO(user), permissions: permissionsFor(user.role), expiresAt, ...(body.tokenMode === 'bearer' ? { token } : {}) });
+  });
+
+  r.post('/mfa/setup', requireAuth, authLimit, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await ctx.auth.beginMfaSetup(req.user!));
+  });
+
+  r.post('/mfa/enable', requireAuth, authLimit, async (req, res) => {
+    const body = parse(z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.') }).strict(), req.body);
+    await ctx.auth.enableMfa(req.user!, body.code, req.ip ?? null);
+    res.json({ ok: true });
+  });
+
+  r.post('/mfa/disable', requireAuth, authLimit, async (req, res) => {
+    const body = parse(z.object({ password: z.string().max(200), code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.') }).strict(), req.body);
+    await ctx.auth.disableMfa(req.user!, body.password, body.code, req.ip ?? null);
+    res.json({ ok: true });
   });
 
   r.post('/logout', async (req, res) => {
@@ -54,7 +84,12 @@ export function authRoutes(ctx: AppContext) {
   r.get('/me', requireAuth, async (req, res) => {
     const u = req.user!;
     const licence = await ctx.licensing.statusFor(u.id, u.installationHash, isStaff(u.role));
-    res.json({ user: { id: u.id, email: u.email, displayName: u.displayName, role: u.role }, permissions: permissionsFor(u.role), licence });
+    res.json({
+      user: { id: u.id, email: u.email, displayName: u.displayName, role: u.role },
+      permissions: permissionsFor(u.role),
+      licence,
+      mfa: { enabled: u.mfaEnabled, verified: u.mfaVerified, requiredForStaff: isStaff(u.role) && ctx.config.requireStaffMfa },
+    });
   });
 
   r.post('/change-password', requireAuth, authLimit, async (req, res) => {

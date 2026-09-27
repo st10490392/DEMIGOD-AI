@@ -14,7 +14,13 @@ const reason = z.string().trim().min(3).max(500);
 /** CodePhantom administration API. Every route is authorised server-side by permission. */
 export function adminRoutes(ctx: AppContext) {
   const r = Router();
-  r.use(requireAuth, (req, _res, next) => (isStaff(req.user!.role) ? next() : next(new AppError('FORBIDDEN', 'Administrator access required.'))));
+  r.use(requireAuth, (req, _res, next) => {
+    if (!isStaff(req.user!.role)) return next(new AppError('FORBIDDEN', 'Administrator access required.'));
+    if (ctx.config.requireStaffMfa && !req.user!.mfaVerified) {
+      return next(new AppError('MFA_REQUIRED', 'Administrator access requires two-factor authentication. Enable it in Settings → Security, then sign in again with your code.'));
+    }
+    next();
+  });
 
   // ---------------------------------------------------------------- overview
   r.get('/overview', requirePermission('system:read'), async (_req, res) => {

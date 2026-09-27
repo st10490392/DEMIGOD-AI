@@ -1,15 +1,17 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { Kysely, PostgresDialect, SqliteDialect } from 'kysely';
+import { Kysely, PostgresAdapter, PostgresDialect, SqliteDialect } from 'kysely';
 import { Migrator, type Migration, type MigrationProvider } from 'kysely/migration';
 import type { Database } from './schema';
 import * as m001 from './migrations/001_initial';
+import * as m002 from './migrations/002_security_hardening';
 
 export type DB = Kysely<Database>;
 
 /** Migrations are registered statically so they are bundled with the server build. */
 const MIGRATIONS: Record<string, Migration> = {
   '001_initial': m001,
+  '002_security_hardening': m002,
 };
 
 class StaticMigrationProvider implements MigrationProvider {
@@ -36,6 +38,9 @@ export async function createDatabase(url: string): Promise<DB> {
   }
   throw new Error('DATABASE_URL must start with sqlite: or postgres://');
 }
+
+/** True when the database (or transaction) runs on PostgreSQL. */
+export const isPostgres = (db: DB): boolean => db.getExecutor().adapter instanceof PostgresAdapter;
 
 export async function migrateToLatest(db: DB): Promise<string[]> {
   const migrator = new Migrator({ db, provider: new StaticMigrationProvider() });

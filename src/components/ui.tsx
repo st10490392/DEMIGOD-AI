@@ -67,6 +67,11 @@ export function FailureState({ error, compact }: { error: unknown; compact?: boo
             ))}
           </ul>
         )}
+        {e.code === 'MFA_REQUIRED' && (
+          <Link className="link" to="/settings">
+            Set up two-factor authentication →
+          </Link>
+        )}
         {kind === 'LICENCE_INVALID' && (
           <Link className="link" to="/activate">
             Manage licence →

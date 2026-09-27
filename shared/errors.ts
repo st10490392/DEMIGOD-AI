@@ -10,6 +10,9 @@ export const ERROR_CODES = [
   'CONFLICT',
   'RATE_LIMITED',
   'INVALID_CREDENTIALS',
+  'ACCOUNT_LOCKED',
+  'MFA_REQUIRED',
+  'MFA_INVALID',
   'REGISTRATION_DISABLED',
   'INSTALLATION_REQUIRED',
   'LICENCE_REQUIRED',
@@ -97,6 +100,9 @@ export function failureKindFor(code: ErrorCode | string): FailureKind {
     case 'UNAUTHENTICATED':
     case 'FORBIDDEN':
     case 'CSRF_REJECTED':
+    case 'ACCOUNT_LOCKED':
+    case 'MFA_REQUIRED':
+    case 'MFA_INVALID':
       return 'ACCESS_DENIED';
     case 'SERVICE_UNAVAILABLE':
     case 'INTERNAL_ERROR':

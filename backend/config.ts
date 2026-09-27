@@ -32,6 +32,9 @@ const envSchema = z.object({
   LICENCE_KEY_PEPPER: z.string().default(''),
   SESSION_TTL_HOURS: num(24 * 14),
   COOKIE_SECURE: z.string().optional(),
+  LOGIN_MAX_FAILURES: num(5),
+  LOGIN_LOCKOUT_MINUTES: num(15),
+  REQUIRE_STAFF_MFA: z.string().optional(),
 
   // Feature-flag ceilings. The database can only further restrict these.
   AI_ANALYSIS_ENABLED: bool(true),
@@ -85,6 +88,8 @@ export interface AppConfig extends Env {
   isProduction: boolean;
   corsOrigins: string[];
   cookieSecure: boolean;
+  /** Staff (ADMIN / CODEPHANTOM_ADMIN) must complete TOTP MFA to use admin APIs. Defaults to true in production. */
+  requireStaffMfa: boolean;
   trustProxy: boolean | number | string;
   flagCeilings: Record<FeatureFlag, boolean>;
   symbolMap: Record<string, string>;
@@ -130,6 +135,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     isProduction,
     corsOrigins: env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
     cookieSecure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : isProduction,
+    requireStaffMfa: env.REQUIRE_STAFF_MFA ? ['1', 'true', 'yes', 'on'].includes(env.REQUIRE_STAFF_MFA.toLowerCase()) : isProduction,
     trustProxy,
     symbolMap,
     flagCeilings: {

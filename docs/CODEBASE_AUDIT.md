@@ -129,3 +129,26 @@ nav icon without its required prop.
 6. PWA, admin console, tests, documentation, deployment files.
 
 See the final state of each area in the other documents under `docs/`.
+
+## 9. State after the production build (this branch)
+
+| Area | Before | After |
+|---|---|---|
+| Build | BROKEN | WORKING (`npm run build`, typecheck clean) |
+| Frontend | PARTIAL | WORKING — routed PWA, responsive/mobile, same visual identity |
+| Backend / APIs | MOCK | WORKING — validated, authenticated, rate-limited |
+| Persistence | NOT IMPLEMENTED | WORKING — SQLite/PostgreSQL + migrations |
+| Authentication / roles | NOT IMPLEMENTED | WORKING |
+| Licensing | MOCK | WORKING — server-side, device activation, founder licence |
+| Admin | NOT IMPLEMENTED | WORKING — console + API |
+| Market data | NOT IMPLEMENTED | WORKING abstraction; Twelve Data adapter needs owner key |
+| Deterministic scanner | NOT IMPLEMENTED | WORKING pipeline with PLACEHOLDER strategy (no rules) |
+| AI chart scanner | MOCK | WORKING with validation; needs AI key |
+| DEMI | MOCK | WORKING architecture; needs AI key; no canned answers |
+| Risk engine | PARTIAL | WORKING |
+| History / notifications / settings | NOT IMPLEMENTED | WORKING (push needs VAPID keys) |
+| Paper execution | NOT IMPLEMENTED | WORKING with safety controls |
+| Live / AUTO execution | NOT IMPLEMENTED | HARD-DISABLED by design |
+| MetaTrader | MOCK | Heartbeat-only reference EAs (uncompiled here); no trading |
+| News AI | NOT IMPLEMENTED | NOT IMPLEMENTED — reports NOT CONFIGURED honestly |
+| Tests | NOT IMPLEMENTED | 90 automated tests (SQLite + PostgreSQL) |

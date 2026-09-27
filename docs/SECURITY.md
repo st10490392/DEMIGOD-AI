@@ -1,0 +1,67 @@
+# DEMIGOD Security
+
+Security review performed during the production build. Findings from the original prototype are in `docs/CODEBASE_AUDIT.md` §6; all of them are addressed below.
+
+## Controls implemented
+
+### Authentication & sessions
+- Passwords hashed with **scrypt** (N=2¹⁵, r=8, p=1, 16-byte salt, parameters stored with the hash); NFKC-normalised; min length 10 (12 for staff via CLI).
+- Login timing equalised for unknown accounts (dummy hash); generic `INVALID_CREDENTIALS` error; failures audited.
+- Sessions are random 256-bit tokens stored **hashed (SHA-256)** server-side with expiry, revocation and last-seen tracking.
+- Browser clients use an **HttpOnly, SameSite=Strict, Secure (prod)** cookie scoped to `/api`; the token is never exposed to JavaScript. Native wrappers can request a bearer token explicitly.
+- Logout revokes the session; password change revokes all other sessions; disabling a user revokes all sessions.
+
+### Authorisation
+- Server-side role → permission map (`backend/auth/permissions.ts`). The client's role display is cosmetic.
+- Admin router requires a staff role, then per-route permissions. `FOUNDER`/`LIFETIME` issuance, staff-role assignment, feature flags, kill switch and strategy selection are `CODEPHANTOM_ADMIN`-only. Users cannot change their own role.
+- Every user-owned resource query is scoped by `user_id` (signals, scans, positions, conversations, notifications, bridge tokens, activations).
+- Licence entitlements enforced per request (`requireEntitlement`).
+
+### CSRF / CORS
+- State-changing cookie requests must carry `X-DEMIGOD-Client` (custom header ⇒ cross-origin forgery needs a CORS preflight, which is denied). SameSite=Strict as a second layer.
+- CORS: same-origin by default; explicit allow-list via `CORS_ORIGINS`.
+
+### Input validation & abuse limits
+- Every body/query validated with strict zod schemas (unknown fields rejected — e.g. `role` on registration).
+- JSON body limit 100 KB (7 MB only on the chart-upload route); images validated by declared MIME type **and** magic bytes, ≤ 5 MB; images are hashed, not stored.
+- Rate limits: 300 req/min/IP globally; auth 20/15 min/IP; licence activation 10/15 min/user; scans 30/min/user; AI 10–15/min/user; execution 30/min/user; bridge heartbeat 12/min/IP.
+- Prototype-pollution guard in settings merge.
+
+### HTTP hardening
+- Helmet: strict CSP (`default-src 'self'`, no inline scripts, `frame-ancestors 'none'`, `object-src 'none'`), HSTS in production, nosniff, COOP/CORP, no `X-Powered-By`.
+- `Cache-Control: no-store` on all API responses; service worker never caches `/api/*`.
+- Safe error bodies (`{ error: { code, message } }`), no stack traces in production; unhandled errors logged server-side only.
+
+### Secrets
+- Secrets only in environment variables, validated at startup; production refuses to start without `SESSION_SECRET` and `LICENCE_KEY_PEPPER` (≥ 32 chars).
+- No AI keys, database credentials, broker credentials, VAPID private key or licence pepper are ever sent to the client. `/api/system/status` exposes only booleans, provider names and the VAPID **public** key.
+- Logger redacts keys matching password/secret/token/key/cookie/authorization; audit metadata is redacted the same way.
+- Licence keys stored as HMAC-SHA256 digests; installation IDs stored as HMAC digests; bridge tokens and session tokens stored as SHA-256.
+- Secret scan of the repository: no credentials found. `.env` is git-ignored; `.env.example` has no values.
+
+### Database
+- Parameterised queries throughout (Kysely); CHECK constraints on enumerations; unique constraints for de-duplication, idempotency and one-position-per-signal; foreign keys with cascades.
+
+### Execution safety
+- See `docs/EXECUTION_ARCHITECTURE.md`: idempotency, duplicate prevention, risk/position limits, stale-signal and stale-request rejection, environment-ceiling feature flags, global kill switch, live adapter that refuses by construction, full audit trail.
+
+### Audit logging
+Recorded events include: `auth.register/login/login_failed/logout/password_changed`, `licence.issued/issued_founder/activation_rejected/device_activated/device_deactivated/revoked/suspended/reinstated/activations_reset/updated`, `admin.user_role_changed/user_status_changed/staff_created/scanner_run`, `flag.changed/dangerous_changed`, `execution.kill_switch_engaged/released`, `execution.requested/accepted/rejected`, `strategy.version_changed`, `signal.*`, `bridge.token_created/revoked`, `settings.updated`.
+
+### Dependencies
+`npm audit`: 0 known vulnerabilities at the time of this build.
+
+## Remaining concerns / recommendations
+
+| # | Item | Recommendation |
+|---|---|---|
+| R1 | Rate limiting is in-memory (per instance). | Use a shared store (Redis) for express-rate-limit when running more than one instance. |
+| R2 | No per-account login lockout / CAPTCHA. | Add progressive delays per account and bot protection at the edge (e.g. Cloudflare Turnstile). |
+| R3 | No email verification or password reset (needs an email provider). | Add verified email + reset tokens once an email service is chosen. |
+| R4 | No MFA for staff accounts. | Add TOTP MFA for `ADMIN`/`CODEPHANTOM_ADMIN` before public launch. |
+| R5 | `TRUST_PROXY` must be set correctly behind a proxy, otherwise rate limits and audit IPs see the proxy address. | Configure per `docs/DEPLOYMENT.md`. |
+| R6 | CSP is `style-src 'self'` (no inline styles). | Keep it that way: any UI library that injects inline styles would need a nonce/hash strategy. |
+| R7 | DEMI includes user-authored text (manual setup notes) in its context. | Impact is limited to the user's own session; keep DEMI without tools/actions. |
+| R8 | Licence device limits under PostgreSQL rely on a transaction without row locking; a highly concurrent double-activation could exceed the limit by one. | Add `SELECT … FOR UPDATE` on the licence row (PostgreSQL only) if this matters. |
+| R9 | MQL EAs are uncompiled reference code. | Compile/test on demo; implement signing per the live-bridge design before any command channel. |
+| R10 | Audit log is append-only by convention, not enforced. | In PostgreSQL, revoke UPDATE/DELETE on `audit_events` from the app role and ship logs to external storage. |

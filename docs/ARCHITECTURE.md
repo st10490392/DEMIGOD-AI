@@ -71,7 +71,7 @@ tests/             Vitest + supertest suites
 - **Explicit failure taxonomy** (`shared/errors.ts`): every failure has a code and a category; the UI renders categories distinctly and never as NO TRADE.
 - **Versioning everywhere**: each signal stores `strategy_id` + `strategy_version` (or AI provider/model); every registered strategy version is recorded in `strategy_versions`.
 
-## Data model (migration `001_initial`)
+## Data model (migrations `001_initial`, `002_security_hardening`)
 
 `users`, `sessions`, `licences`, `licence_activations`, `strategy_versions`, `scans`, `signals`, `notifications`, `push_subscriptions`, `user_settings`, `conversations`, `conversation_messages`, `positions`, `execution_requests`, `bridge_tokens`, `audit_events`, `feature_flags`, `app_config`.
 
@@ -81,3 +81,4 @@ Constraints worth knowing:
 - `execution_requests_idempotency_uq` — idempotency key per user.
 - `licence_activations_licence_installation_uq` — one activation row per licence × installation.
 - CHECK constraints on enumerations (roles, statuses, directions, venues).
+- `002_security_hardening` adds login-lockout and MFA columns on `users`, `mfa_verified` on `sessions`, and triggers that make `audit_events` append-only.

@@ -10,6 +10,8 @@ Security review performed during the production build. Findings from the origina
 - Sessions are random 256-bit tokens stored **hashed (SHA-256)** server-side with expiry, revocation and last-seen tracking.
 - Browser clients use an **HttpOnly, SameSite=Strict, Secure (prod)** cookie scoped to `/api`; the token is never exposed to JavaScript. Native wrappers can request a bearer token explicitly.
 - Logout revokes the session; password change revokes all other sessions; disabling a user revokes all sessions.
+- **Per-account lockout**: after `LOGIN_MAX_FAILURES` (default 5) failed password or MFA attempts the account is locked for `LOGIN_LOCKOUT_MINUTES` (default 15); audited as `auth.account_locked`; operators can clear it with `npm run cli -- unlock --email …`.
+- **TOTP two-factor authentication** (RFC 6238, verified against the RFC test vectors) for any account; **required for staff** to use admin APIs when `REQUIRE_STAFF_MFA` is on (default on in production). Password login returns only a signed 5-minute challenge — no session exists until the code is verified. Codes are single-use (last accepted time step stored). Secrets are encrypted at rest with AES-256-GCM (key derived via HKDF from `SESSION_SECRET`). Recovery: `npm run cli -- reset-mfa --email …` (revokes all sessions, audited).
 
 ### Authorisation
 - Server-side role → permission map (`backend/auth/permissions.ts`). The client's role display is cosmetic.
@@ -56,12 +58,12 @@ Recorded events include: `auth.register/login/login_failed/logout/password_chang
 | # | Item | Recommendation |
 |---|---|---|
 | R1 | Rate limiting is in-memory (per instance). | Use a shared store (Redis) for express-rate-limit when running more than one instance. |
-| R2 | No per-account login lockout / CAPTCHA. | Add progressive delays per account and bot protection at the edge (e.g. Cloudflare Turnstile). |
+| R2 | ~~No per-account lockout~~ — **resolved** (lockout after repeated failures). Locked accounts return `ACCOUNT_LOCKED`, which reveals that the email exists. | Add bot protection at the edge (e.g. Cloudflare Turnstile) for public launch. |
 | R3 | No email verification or password reset (needs an email provider). | Add verified email + reset tokens once an email service is chosen. |
-| R4 | No MFA for staff accounts. | Add TOTP MFA for `ADMIN`/`CODEPHANTOM_ADMIN` before public launch. |
+| R4 | ~~No MFA for staff~~ — **resolved** (TOTP, enforced for staff in production). No recovery codes yet; recovery is an operator CLI reset. Rotating `SESSION_SECRET` invalidates enrolled MFA secrets. | Add one-time recovery codes; consider a dedicated `MFA_ENCRYPTION_KEY`. |
 | R5 | `TRUST_PROXY` must be set correctly behind a proxy, otherwise rate limits and audit IPs see the proxy address. | Configure per `docs/DEPLOYMENT.md`. |
 | R6 | CSP is `style-src 'self'` (no inline styles). | Keep it that way: any UI library that injects inline styles would need a nonce/hash strategy. |
 | R7 | DEMI includes user-authored text (manual setup notes) in its context. | Impact is limited to the user's own session; keep DEMI without tools/actions. |
-| R8 | Licence device limits under PostgreSQL rely on a transaction without row locking; a highly concurrent double-activation could exceed the limit by one. | Add `SELECT … FOR UPDATE` on the licence row (PostgreSQL only) if this matters. |
+| R8 | ~~Concurrent activations on PostgreSQL could exceed the device limit~~ — **resolved** (`SELECT … FOR UPDATE` on the licence row). | — |
 | R9 | MQL EAs are uncompiled reference code. | Compile/test on demo; implement signing per the live-bridge design before any command channel. |
-| R10 | Audit log is append-only by convention, not enforced. | In PostgreSQL, revoke UPDATE/DELETE on `audit_events` from the app role and ship logs to external storage. |
+| R10 | ~~Audit log append-only by convention~~ — **resolved**: triggers reject UPDATE/DELETE on `audit_events` (PostgreSQL and SQLite). A database superuser can still drop the trigger. | Also revoke UPDATE/DELETE from the app role and ship logs to external storage. |

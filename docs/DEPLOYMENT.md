@@ -67,6 +67,8 @@ npm run cli:prod -- issue-licence --type FOUNDER --email <owner email> --devices
 ```
 (Inside Docker: `docker exec -it <container> node dist/server/cli.mjs …`.) See `docs/LICENSING.md`.
 
+In production (`REQUIRE_STAFF_MFA` defaults to on), each staff member must sign in, open **Settings → Security**, enrol an authenticator app, and then use the admin console. The CLI works without MFA (it runs with server access). Lost authenticator: `cli reset-mfa --email …`; lockout: `cli unlock --email …`.
+
 Set `REGISTRATION_ENABLED=false` if accounts should only be created for licensed customers.
 
 ## 6. PWA
@@ -105,7 +107,7 @@ News AI requires a licensed news/economic-calendar API; none is integrated (the 
 - [ ] Secrets generated and stored in a secret manager (pepper backed up)
 - [ ] Container deployed; `/api/health` green
 - [ ] Domain + HTTPS
-- [ ] CodePhantom admin created (MFA recommended — see SECURITY R4)
+- [ ] CodePhantom admin created and two-factor authentication enrolled (Settings → Security; required for the admin console in production)
 - [ ] Founder licence issued and delivered
 - [ ] AI key, market-data key, VAPID keys configured (as available)
 - [ ] Scheduler enabled on one instance (after market data)

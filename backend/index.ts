@@ -1,1 +1,39 @@
-import express from 'express';import cors from 'cors';const app=express();app.use(cors());app.use(express.json({limit:'12mb'}));app.get('/api/_healthcheck',(_,r)=>r.json({ok:true,service:'DEMIGOD AI'}));app.post('/api/analyze-chart',(_,r)=>r.json({analysis:{signal:'NO TRADE',confidence:0,instrument:null,timeframe:null,entry:null,stop_loss:null,risk_reward:null,reasons:['Local package does not fabricate chart data. Configure a real vision/structured AI provider for production analysis.']}}));app.post('/api/demi-chat',(q,r)=>r.json({answer:'DEMI AI is ready for trading education and analysis. It cannot guarantee profit.'}));app.get('/api/account-access',(_,r)=>r.json({plan:'FREE',status:'ACTIVE',scansUsed:0,scansLimit:1,canScan:true}));app.get('/api/news-intelligence',(_,r)=>r.json({items:[],message:'Configure a live news provider.'}));app.get('/api/bridge/status',(_,r)=>r.json({status:'OFFLINE'}));app.listen(8787,()=>console.log('DEMIGOD API on 8787'));
+import { createApp } from './app';
+import { loadConfig } from './config';
+import { createContext } from './context';
+
+async function main() {
+  const config = loadConfig();
+  const ctx = await createContext(config);
+  const app = createApp(ctx);
+
+  const server = app.listen(config.PORT, config.HOST, () => {
+    ctx.logger.info('server.started', {
+      port: config.PORT,
+      env: config.NODE_ENV,
+      marketData: ctx.marketData.configured ? ctx.marketData.provider.id : 'NOT CONFIGURED',
+      ai: ctx.ai.configured ? `${ctx.ai.id}:${ctx.ai.model}` : 'NOT CONFIGURED',
+      strategy: `${ctx.strategies.active.id}@${ctx.strategies.active.version}`,
+      liveExecution: config.LIVE_EXECUTION_ENABLED,
+      autoMode: config.AUTO_MODE_ENABLED,
+    });
+  });
+
+  if (config.SCANNER_SCHEDULER_ENABLED) ctx.scheduler.start();
+
+  const shutdown = (signal: string) => {
+    ctx.logger.info('server.stopping', { signal });
+    server.close(async () => {
+      await ctx.close();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
+
+main().catch((e) => {
+  process.stderr.write(`DEMIGOD failed to start: ${(e as Error).message}\n`);
+  process.exit(1);
+});

@@ -15,8 +15,8 @@ const ctx = (): StrategyContext => ({
 });
 
 describe('strategy engine contract', () => {
-  it('placeholder always returns a flagged NO_TRADE with version metadata', () => {
-    const r = placeholderStrategy.evaluate(ctx()) as ReturnType<typeof placeholderStrategy.evaluate> & { direction: string };
+  it('placeholder always returns a flagged NO_TRADE with version metadata', async () => {
+    const r = await placeholderStrategy.evaluate(ctx());
     expect(placeholderStrategy.placeholder).toBe(true);
     expect(r.direction).toBe('NO_TRADE');
     expect(r.strategyVersion).toBe('0.0.0-placeholder');

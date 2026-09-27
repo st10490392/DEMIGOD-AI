@@ -1,0 +1,13 @@
+DEMIGOD AI test checklist
+- npm install
+- npm run dev
+- npm run build
+- upload PNG/JPG/WEBP
+- chart preview
+- scanner fallback
+- risk calculator
+- DEMI AI
+- responsive mobile navigation
+- API healthcheck
+
+Production integration still required: real vision AI, auth/database, owner portal persistence, live news, subscriptions/payments, authenticated MT4/MT5 bridge.

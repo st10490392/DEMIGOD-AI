@@ -27,13 +27,15 @@ A single container serves both the API and the built client (`SERVE_CLIENT=true`
 
 ```bash
 docker build -t demigod-ai .
-docker run --env-file .env -p 8787:8787 demigod-ai
+docker run --env-file .env -p 8787:8787 -v demigod-data:/app/data demigod-ai
 # or: docker compose up -d   (includes PostgreSQL; set POSTGRES_PASSWORD in .env)
 ```
 
+The image builds on `node:22-bookworm` (compiler toolchain for the native SQLite module) and runs on `node:22-bookworm-slim` as the unprivileged `node` user. `/app/data` is a volume owned by that user and holds the default SQLite database — mount it (as above) or data is lost when the container is replaced. With PostgreSQL (`DATABASE_URL=postgres://…`) the volume is unused.
+
 Without Docker: `npm ci && npm run build && npm start` (Node 22+).
 
-Health check: `GET /api/health` (checks DB connectivity).
+Health check: `GET /api/health` (checks the database, and Redis when `REDIS_URL` is set). The image also defines a Docker `HEALTHCHECK` against it.
 
 ## 3. Environment variables
 

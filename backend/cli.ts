@@ -5,6 +5,7 @@
 //   npm run cli -- list-licences
 //   npm run cli -- reset-mfa --email user@example.com      (lost authenticator; signs the user out everywhere)
 //   npm run cli -- unlock --email user@example.com         (clear a login lockout)
+//   npm run cli -- verify-email --email user@example.com   (mark an email verified after an out-of-band identity check)
 // Passwords are read from DEMIGOD_ADMIN_PASSWORD or an interactive prompt — never from argv.
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
@@ -72,7 +73,10 @@ async function main() {
         const type = (values.type ?? 'STANDARD').toUpperCase() as LicenceType;
         if (!LICENCE_TYPES.includes(type)) throw new Error(`--type must be one of ${LICENCE_TYPES.join(', ')}`);
         const email = values.email?.toLowerCase();
-        const user = email ? await db.selectFrom('users').select(['id', 'email']).where('email', '=', email).executeTakeFirst() : undefined;
+        const existing = email ? await db.selectFrom('users').select(['id', 'email', 'email_verified_at']).where('email', '=', email).executeTakeFirst() : undefined;
+        // Only bind directly to an account whose email ownership is verified.
+        const user = existing?.email_verified_at ? existing : undefined;
+        if (existing && !user) console.log(`  NOTE: an account for ${email} exists but its email is not verified; the licence is reserved for the email and binds on activation.`);
         const { key, licence } = await licensing.issue(CLI_ACTOR, {
           type,
           maxDevices: values.devices ? Number(values.devices) : undefined,
@@ -111,8 +115,17 @@ async function main() {
         console.log(`Login lockout cleared for ${values.email}.`);
         break;
 
+      case 'verify-email': {
+        if (!values.email) throw new Error('--email is required');
+        const res = await db.updateTable('users').set({ email_verified_at: new Date().toISOString() }).where('email', '=', values.email.toLowerCase()).executeTakeFirst();
+        if (Number(res.numUpdatedRows) === 0) throw new Error('User not found.');
+        await audit.record(CLI_ACTOR, { action: 'admin.email_verified_manually', targetType: 'user', metadata: { email: values.email.toLowerCase() } });
+        console.log(`Email marked verified for ${values.email}.`);
+        break;
+      }
+
       default:
-        console.log('Commands: migrate | create-admin | issue-licence | list-licences | reset-mfa | unlock');
+        console.log('Commands: migrate | create-admin | issue-licence | list-licences | reset-mfa | unlock | verify-email');
         process.exitCode = 1;
     }
   } finally {

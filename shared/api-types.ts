@@ -23,6 +23,8 @@ export interface UserDTO {
   role: Role;
   createdAt: string;
   disabled?: boolean;
+  emailVerified?: boolean;
+  mfaEnabled?: boolean;
 }
 
 export type LicenceState =

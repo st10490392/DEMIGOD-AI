@@ -13,6 +13,9 @@ export const ERROR_CODES = [
   'ACCOUNT_LOCKED',
   'MFA_REQUIRED',
   'MFA_INVALID',
+  'EMAIL_NOT_CONFIGURED',
+  'EMAIL_NOT_VERIFIED',
+  'TOKEN_INVALID',
   'REGISTRATION_DISABLED',
   'INSTALLATION_REQUIRED',
   'LICENCE_REQUIRED',
@@ -103,7 +106,11 @@ export function failureKindFor(code: ErrorCode | string): FailureKind {
     case 'ACCOUNT_LOCKED':
     case 'MFA_REQUIRED':
     case 'MFA_INVALID':
+    case 'EMAIL_NOT_VERIFIED':
+    case 'TOKEN_INVALID':
       return 'ACCESS_DENIED';
+    case 'EMAIL_NOT_CONFIGURED':
+      return 'FEATURE_DISABLED';
     case 'SERVICE_UNAVAILABLE':
     case 'INTERNAL_ERROR':
     case 'NETWORK_ERROR':

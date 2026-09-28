@@ -128,7 +128,8 @@ export default function Settings() {
       </form>
       <div className="grid two">
         <Panel title="Account" kicker="SECURITY">
-          <KV items={[['NAME', me!.user.displayName], ['EMAIL', me!.user.email], ['ROLE', me!.user.role]]} />
+          <KV items={[['NAME', me!.user.displayName], ['EMAIL', me!.user.email], ['ROLE', me!.user.role], ['EMAIL STATUS', me!.email.verified ? 'Verified' : 'Not verified']]} />
+          <EmailVerification />
           <form
             className="form"
             onSubmit={async (e) => {
@@ -171,6 +172,8 @@ function SecurityPanel() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const mfa = me!.mfa;
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [regenCode, setRegenCode] = useState('');
 
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -202,7 +205,8 @@ function SecurityPanel() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              await post('/auth/mfa/enable', { code });
+              const r = await post<{ recoveryCodes: string[] }>('/auth/mfa/enable', { code });
+              setCodes(r.recoveryCodes);
               setSetup(null);
               setCode('');
               await refresh();
@@ -222,7 +226,30 @@ function SecurityPanel() {
           <button className="primary" disabled={busy || code.length !== 6}>Enable two-factor authentication</button>
         </form>
       )}
-      {mfa.enabled && (
+      {codes && <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />}
+      {mfa.enabled && !codes && (
+        <>
+          <p className="small">
+            Recovery codes remaining: <b className={mfa.recoveryCodesRemaining <= 2 ? 'sell' : ''}>{mfa.recoveryCodesRemaining}</b>
+          </p>
+          <form
+            className="row wrap"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                const r = await post<{ recoveryCodes: string[] }>('/auth/mfa/recovery-codes', { code: regenCode });
+                setCodes(r.recoveryCodes);
+                setRegenCode('');
+                await refresh();
+              });
+            }}
+          >
+            <input className="small-input" value={regenCode} onChange={(e) => setRegenCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="6-digit code" aria-label="Authentication code to regenerate recovery codes" />
+            <button className="ghost small" disabled={busy || regenCode.length !== 6}>New recovery codes</button>
+          </form>
+        </>
+      )}
+      {mfa.enabled && !codes && (
         <form
           className="form"
           onSubmit={(e) => {
@@ -243,5 +270,64 @@ function SecurityPanel() {
       )}
       <p className="fine">Lost your authenticator? CodePhantom support can reset two-factor authentication after verifying your identity.</p>
     </Panel>
+  );
+}
+
+function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const text = `DEMIGOD AI two-factor recovery codes\nEach code works once.\n\n${codes.join('\n')}\n`;
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'demigod-recovery-codes.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <Notice tone="warn">
+      <b>Save your recovery codes now.</b> Each code signs you in once if you lose your authenticator. They will not be shown again.
+      <div className="codes-grid">
+        {codes.map((c) => (
+          <code key={c}>{c}</code>
+        ))}
+      </div>
+      <div className="row wrap">
+        <button type="button" className="ghost small" onClick={() => void navigator.clipboard?.writeText(text)}>Copy</button>
+        <button type="button" className="ghost small" onClick={download}>Download .txt</button>
+        <button type="button" className="secondary small" onClick={onDone}>I have saved them</button>
+      </div>
+    </Notice>
+  );
+}
+
+function EmailVerification() {
+  const { me } = useAuth();
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const e = me!.email;
+  if (e.verified) return null;
+  if (!e.verificationAvailable) {
+    return <p className="fine">Email verification is not configured on this server. CodePhantom support can verify your email after confirming your identity.</p>;
+  }
+  return (
+    <div>
+      {e.verificationRequired && <Notice tone="warn">Your email must be verified before you can activate a licence.</Notice>}
+      {sent ? (
+        <Notice tone="ok">Verification email sent. Check your inbox.</Notice>
+      ) : (
+        <button
+          type="button"
+          className="ghost small"
+          onClick={() =>
+            void post('/auth/email/resend')
+              .then(() => setSent(true))
+              .catch(setError)
+          }
+        >
+          Send verification email
+        </button>
+      )}
+      {error ? <FailureState error={error} compact /> : null}
+    </div>
   );
 }

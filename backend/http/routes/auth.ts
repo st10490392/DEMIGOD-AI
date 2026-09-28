@@ -27,6 +27,7 @@ export function authRoutes(ctx: AppContext) {
       req.body,
     );
     const user = await ctx.auth.register(body, { userId: null, role: null, ip: req.ip ?? null });
+    await ctx.accounts.sendVerificationAfterRegister(user.id);
     res.status(201).json({ user: toUserDTO(user) });
   });
 
@@ -49,7 +50,7 @@ export function authRoutes(ctx: AppContext) {
   });
 
   r.post('/mfa/verify', authLimit, async (req, res) => {
-    const body = parse(z.object({ challengeToken: z.string().min(10).max(500), code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.'), tokenMode: z.enum(['cookie', 'bearer']).default('cookie') }).strict(), req.body);
+    const body = parse(z.object({ challengeToken: z.string().min(10).max(500), code: z.string().trim().regex(/^(\d{6}|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})$/, 'Enter the 6-digit code or a recovery code.'), tokenMode: z.enum(['cookie', 'bearer']).default('cookie') }).strict(), req.body);
     const { token, expiresAt, user } = await ctx.auth.completeMfaLogin(body.challengeToken, body.code, meta(req));
     setCookie(res, token, expiresAt);
     res.json({ mfaRequired: false, user: toUserDTO(user), permissions: permissionsFor(user.role), expiresAt, ...(body.tokenMode === 'bearer' ? { token } : {}) });
@@ -62,7 +63,39 @@ export function authRoutes(ctx: AppContext) {
 
   r.post('/mfa/enable', requireAuth, authLimit, async (req, res) => {
     const body = parse(z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.') }).strict(), req.body);
-    await ctx.auth.enableMfa(req.user!, body.code, req.ip ?? null);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, ...(await ctx.auth.enableMfa(req.user!, body.code, req.ip ?? null)) });
+  });
+
+  r.post('/mfa/recovery-codes', requireAuth, authLimit, async (req, res) => {
+    const body = parse(z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.') }).strict(), req.body);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await ctx.auth.regenerateRecoveryCodes(req.user!, body.code, req.ip ?? null));
+  });
+
+  // ---------------------------------------------------------------- account recovery
+  r.post('/password/forgot', authLimit, async (req, res) => {
+    const body = parse(z.object({ email: z.string().trim().max(200) }).strict(), req.body);
+    await ctx.accounts.requestPasswordReset(body.email, req.ip ?? null);
+    // Same response whether or not the account exists (no enumeration).
+    res.json({ ok: true, message: 'If an account exists for that email, a reset link has been sent.' });
+  });
+
+  r.post('/password/reset', authLimit, async (req, res) => {
+    const body = parse(z.object({ token: z.string().min(20).max(200), newPassword: password }).strict(), req.body);
+    await ctx.accounts.resetPassword(body.token, body.newPassword, req.ip ?? null);
+    res.clearCookie(SESSION_COOKIE, { path: '/api' });
+    res.json({ ok: true });
+  });
+
+  r.post('/email/verify', authLimit, async (req, res) => {
+    const body = parse(z.object({ token: z.string().min(20).max(200) }).strict(), req.body);
+    await ctx.accounts.verifyEmail(body.token, req.ip ?? null);
+    res.json({ ok: true });
+  });
+
+  r.post('/email/resend', requireAuth, authLimit, async (req, res) => {
+    await ctx.accounts.sendVerification(req.user!.id);
     res.json({ ok: true });
   });
 
@@ -88,7 +121,13 @@ export function authRoutes(ctx: AppContext) {
       user: { id: u.id, email: u.email, displayName: u.displayName, role: u.role },
       permissions: permissionsFor(u.role),
       licence,
-      mfa: { enabled: u.mfaEnabled, verified: u.mfaVerified, requiredForStaff: isStaff(u.role) && ctx.config.requireStaffMfa },
+      mfa: {
+        enabled: u.mfaEnabled,
+        verified: u.mfaVerified,
+        requiredForStaff: isStaff(u.role) && ctx.config.requireStaffMfa,
+        recoveryCodesRemaining: u.mfaEnabled ? await ctx.auth.recoveryCodesRemaining(u.id) : 0,
+      },
+      email: { verified: u.emailVerified, verificationAvailable: ctx.accounts.emailConfigured, verificationRequired: ctx.config.REQUIRE_EMAIL_VERIFICATION },
     });
   });
 

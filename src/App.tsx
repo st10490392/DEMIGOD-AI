@@ -19,6 +19,8 @@ const MetaTrader = lazy(() => import('./pages/MetaTrader'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Activate = lazy(() => import('./pages/Activate'));
 const Admin = lazy(() => import('./pages/Admin'));
+const ResetPassword = lazy(() => import('./pages/AccountRecovery').then((m) => ({ default: m.ResetPassword })));
+const VerifyEmail = lazy(() => import('./pages/AccountRecovery').then((m) => ({ default: m.VerifyEmail })));
 const News = lazy(() => import('./pages/Simple').then((m) => ({ default: m.News })));
 const Notifications = lazy(() => import('./pages/Simple').then((m) => ({ default: m.Notifications })));
 const About = lazy(() => import('./pages/Simple').then((m) => ({ default: m.About })));
@@ -42,9 +44,13 @@ export default function App() {
   if (!me && error) return <div className="boot"><Page><FailureState error={error} /></Page></div>;
   if (!me) {
     return (
-      <Routes>
-        <Route path="*" element={<Login />} />
-      </Routes>
+      <Suspense fallback={<div className="boot"><Spinner /></div>}>
+        <Routes>
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="*" element={<Login />} />
+        </Routes>
+      </Suspense>
     );
   }
 
@@ -69,6 +75,8 @@ export default function App() {
           <Route path="/activate" element={<Activate />} />
           <Route path="/about" element={<About />} />
           <Route path="/admin" element={isStaff ? <Admin /> : <Navigate to="/" replace />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

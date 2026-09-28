@@ -6,6 +6,7 @@ import type { DB } from '../db/database';
 import type { UsersTable } from '../db/schema';
 import { AppError, isUniqueViolation } from '../errors';
 import type { FlagService } from '../flags/service';
+import { randomInt } from 'node:crypto';
 import { hmac, nowIso, randomToken, safeEqual, sha256, uuid } from '../util';
 import { decryptSecret, encryptSecret, generateTotpSecret, otpauthUri, verifyTotp } from './mfa';
 import { getDummyHash, hashPassword, verifyPassword } from './passwords';
@@ -20,6 +21,7 @@ export interface AuthenticatedUser {
   mfaEnabled: boolean;
   /** True when this session was established with (or upgraded by) a TOTP code. */
   mfaVerified: boolean;
+  emailVerified: boolean;
 }
 
 export const toUserDTO = (u: UsersTable): UserDTO => ({
@@ -29,6 +31,8 @@ export const toUserDTO = (u: UsersTable): UserDTO => ({
   role: u.role as Role,
   createdAt: u.created_at,
   disabled: u.disabled === 1,
+  emailVerified: u.email_verified_at !== null,
+  mfaEnabled: u.mfa_enabled === 1,
 });
 
 export interface LoginMeta {
@@ -43,6 +47,16 @@ export type LoginResult =
 
 const INSTALLATION_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MFA_CHALLENGE_TTL_MS = 5 * 60_000;
+const RECOVERY_CODE_COUNT = 10;
+const RECOVERY_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/** Normalises a recovery code as typed by a user (case, spaces, dashes, look-alikes). */
+export function normaliseRecoveryCode(input: string): string | null {
+  const s = input.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  if (s.length !== 10) return null;
+  for (const ch of s) if (!RECOVERY_ALPHABET.includes(ch)) return null;
+  return s;
+}
 
 export class AuthService {
   constructor(
@@ -75,6 +89,7 @@ export class AuthService {
       mfa_secret: null,
       mfa_enabled: 0,
       mfa_last_step: null,
+      email_verified_at: null,
     };
     try {
       await this.db.insertInto('users').values(row).execute();
@@ -150,6 +165,16 @@ export class AuthService {
     const user = userId ? await this.db.selectFrom('users').selectAll().where('id', '=', userId).executeTakeFirst() : undefined;
     if (!user || user.disabled === 1 || user.mfa_enabled !== 1 || !user.mfa_secret) throw new AppError('UNAUTHENTICATED', 'Sign-in challenge expired. Sign in again.');
     if (this.isLocked(user)) throw this.lockedError();
+    if (!/^\d{6}$/.test(code)) {
+      // One-time recovery code path.
+      if (!(await this.consumeRecoveryCode(user.id, code))) {
+        await this.recordFailure(user, meta.ip, 'bad_recovery_code');
+        throw new AppError('MFA_INVALID', 'Recovery code is incorrect or already used.');
+      }
+      await this.db.updateTable('users').set({ failed_login_count: 0 }).where('id', '=', user.id).execute();
+      await this.audit.record({ userId: user.id, role: user.role, ip: meta.ip }, { action: 'auth.mfa_recovery_code_used', targetType: 'user', targetId: user.id, metadata: { remaining: await this.recoveryCodesRemaining(user.id) } });
+      return { ...(await this.createSession(user, meta, true)), user };
+    }
     const step = verifyTotp(decryptSecret(this.config.SESSION_SECRET, user.mfa_secret), code);
     // Replay protection: a code (time step) can be used once.
     if (step === null || (user.mfa_last_step !== null && step <= user.mfa_last_step)) {
@@ -214,6 +239,7 @@ export class AuthService {
         'users.role',
         'users.disabled',
         'users.mfa_enabled',
+        'users.email_verified_at',
       ])
       .where('sessions.token_hash', '=', sha256(token))
       .executeTakeFirst();
@@ -230,6 +256,7 @@ export class AuthService {
       installationHash: this.hashInstallation(installationId),
       mfaEnabled: row.mfa_enabled === 1,
       mfaVerified: row.mfa_enabled === 1 && row.mfa_verified === 1,
+      emailVerified: row.email_verified_at !== null,
     };
   }
 
@@ -276,6 +303,59 @@ export class AuthService {
     await this.db.updateTable('users').set({ mfa_enabled: 1, mfa_last_step: step, updated_at: nowIso() }).where('id', '=', user.id).execute();
     await this.db.updateTable('sessions').set({ mfa_verified: 1 }).where('id', '=', user.sessionId).execute();
     await this.audit.record({ userId: user.id, role: user.role, ip }, { action: 'auth.mfa_enabled', targetType: 'user', targetId: user.id });
+    return { recoveryCodes: await this.replaceRecoveryCodes(user.id) };
+  }
+
+  /** Issues a fresh set of recovery codes (old ones stop working). Requires a current TOTP code. */
+  async regenerateRecoveryCodes(user: AuthenticatedUser, code: string, ip: string | null) {
+    const row = await this.db.selectFrom('users').selectAll().where('id', '=', user.id).executeTakeFirstOrThrow();
+    if (row.mfa_enabled !== 1 || !row.mfa_secret) throw new AppError('CONFLICT', 'Two-factor authentication is not enabled.');
+    const step = verifyTotp(decryptSecret(this.config.SESSION_SECRET, row.mfa_secret), code);
+    if (step === null || (row.mfa_last_step !== null && step <= row.mfa_last_step)) throw new AppError('MFA_INVALID', 'Authentication code is incorrect or already used.');
+    await this.db.updateTable('users').set({ mfa_last_step: step }).where('id', '=', user.id).execute();
+    const codes = await this.replaceRecoveryCodes(user.id);
+    await this.audit.record({ userId: user.id, role: user.role, ip }, { action: 'auth.mfa_recovery_codes_regenerated', targetType: 'user', targetId: user.id });
+    return { recoveryCodes: codes };
+  }
+
+  async recoveryCodesRemaining(userId: string): Promise<number> {
+    const r = await this.db
+      .selectFrom('mfa_recovery_codes')
+      .select((eb) => eb.fn.countAll<number>().as('n'))
+      .where('user_id', '=', userId)
+      .where('used_at', 'is', null)
+      .executeTakeFirstOrThrow();
+    return Number(r.n);
+  }
+
+  private hashRecoveryCode(userId: string, normalised: string) {
+    return hmac(this.config.LICENCE_KEY_PEPPER, `mfa-recovery:${userId}:${normalised}`);
+  }
+
+  private async replaceRecoveryCodes(userId: string): Promise<string[]> {
+    await this.db.deleteFrom('mfa_recovery_codes').where('user_id', '=', userId).execute();
+    const codes: string[] = [];
+    const now = nowIso();
+    for (let i = 0; i < RECOVERY_CODE_COUNT; i++) {
+      let raw = '';
+      for (let j = 0; j < 10; j++) raw += RECOVERY_ALPHABET[randomInt(RECOVERY_ALPHABET.length)];
+      codes.push(`${raw.slice(0, 5)}-${raw.slice(5)}`);
+      await this.db.insertInto('mfa_recovery_codes').values({ id: uuid(), user_id: userId, code_hash: this.hashRecoveryCode(userId, raw), used_at: null, created_at: now }).execute();
+    }
+    return codes;
+  }
+
+  private async consumeRecoveryCode(userId: string, input: string): Promise<boolean> {
+    const normalised = normaliseRecoveryCode(input);
+    if (!normalised) return false;
+    const res = await this.db
+      .updateTable('mfa_recovery_codes')
+      .set({ used_at: nowIso() })
+      .where('user_id', '=', userId)
+      .where('code_hash', '=', this.hashRecoveryCode(userId, normalised))
+      .where('used_at', 'is', null)
+      .executeTakeFirst();
+    return Number(res.numUpdatedRows) === 1;
   }
 
   async disableMfa(user: AuthenticatedUser, password: string, code: string, ip: string | null) {
@@ -299,6 +379,7 @@ export class AuthService {
 
   private async clearMfa(userId: string) {
     await this.db.updateTable('users').set({ mfa_enabled: 0, mfa_secret: null, mfa_last_step: null, updated_at: nowIso() }).where('id', '=', userId).execute();
+    await this.db.deleteFrom('mfa_recovery_codes').where('user_id', '=', userId).execute();
     await this.db.updateTable('sessions').set({ mfa_verified: 0 }).where('user_id', '=', userId).execute();
   }
 }

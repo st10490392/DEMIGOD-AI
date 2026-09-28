@@ -62,6 +62,10 @@ export class LicensingService {
     if (userId) {
       const u = await this.db.selectFrom('users').select('id').where('id', '=', userId).executeTakeFirst();
       if (!u) throw new AppError('NOT_FOUND', 'User to assign the licence to was not found.');
+    } else if (input.issuedToEmail) {
+      // If that email already belongs to a VERIFIED account, bind directly. Unverified accounts are never auto-bound.
+      const u = await this.db.selectFrom('users').select(['id', 'email_verified_at']).where('email', '=', input.issuedToEmail.trim().toLowerCase()).executeTakeFirst();
+      if (u?.email_verified_at) userId = u.id;
     }
 
     const key = generateLicenceKey();
@@ -104,6 +108,7 @@ export class LicensingService {
   async activate(
     actor: AuditActor & { userId: string },
     userEmail: string,
+    emailVerified: boolean,
     rawKey: string,
     installationHash: string | null,
     device: { label: string; platform: string | null },
@@ -130,6 +135,13 @@ export class LicensingService {
     if (!licence.user_id && licence.issued_to_email && licence.issued_to_email !== userEmail.toLowerCase()) {
       await invalid('email_mismatch');
       throw new AppError('LICENCE_ASSIGNED_TO_OTHER', 'This licence was issued to a different email address.');
+    }
+    // Binding a licence by email must prove the account owns that email address (prevents
+    // someone registering the licensee's email first). Enforced whenever email verification is available.
+    const mustVerify = this.config.REQUIRE_EMAIL_VERIFICATION || (!licence.user_id && !!licence.issued_to_email && this.config.EMAIL_PROVIDER !== 'none');
+    if (mustVerify && !emailVerified) {
+      await invalid('email_not_verified');
+      throw new AppError('EMAIL_NOT_VERIFIED', 'Verify your email address (Settings → Account) before activating this licence.');
     }
 
     await this.db.transaction().execute(async (trx) => {

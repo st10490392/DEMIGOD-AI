@@ -2,11 +2,13 @@ import webpush from 'web-push';
 import { AnthropicProvider } from './ai/anthropic';
 import { ChartAnalysisService } from './ai/chart-analysis';
 import { NotConfiguredAIProvider, type AIProvider } from './ai/provider';
+import { AccountService } from './auth/account';
 import { AuditService } from './audit/service';
 import { AuthService } from './auth/service';
 import { BridgeService } from './bridge/service';
 import type { AppConfig } from './config';
 import { createDatabase, migrateToLatest, type DB } from './db/database';
+import { createEmailSender, type EmailSender } from './email/service';
 import { DemiContextBuilder, DemiService } from './demi/service';
 import { Mt5BridgeAdapter, PaperExecutionAdapter } from './execution/adapters';
 import { ExecutionService } from './execution/service';
@@ -31,6 +33,8 @@ export interface AppContext {
   audit: AuditService;
   flags: FlagService;
   auth: AuthService;
+  email: EmailSender;
+  accounts: AccountService;
   licensing: LicensingService;
   marketData: MarketDataService;
   strategies: StrategyRegistry;
@@ -54,6 +58,7 @@ export interface ContextOverrides {
   logger?: Logger;
   marketDataProvider?: MarketDataProvider;
   aiProvider?: AIProvider;
+  emailSender?: EmailSender;
   strategies?: StrategyEngine[];
   extraChannels?: NotificationChannel[];
   now?: () => Date;
@@ -67,6 +72,8 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
   const audit = new AuditService(db, logger);
   const flags = new FlagService(db, config, audit);
   const auth = new AuthService(db, config, flags, audit);
+  const email = o.emailSender ?? createEmailSender(config, logger);
+  const accounts = new AccountService(db, config, email, audit, logger);
   const licensing = new LicensingService(db, config, audit);
 
   const provider =
@@ -146,6 +153,8 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
     audit,
     flags,
     auth,
+    email,
+    accounts,
     licensing,
     marketData,
     strategies,

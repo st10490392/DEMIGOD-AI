@@ -26,7 +26,7 @@ export function licenceRoutes(ctx: AppContext) {
     );
     const ua = req.header('user-agent') ?? '';
     const label = body.deviceLabel ?? (/iPhone|iPad/.test(ua) ? 'iOS device' : /Android/.test(ua) ? 'Android device' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Browser');
-    res.json(await ctx.licensing.activate(actorOf(req), req.user!.email, body.licenceKey, req.user!.installationHash, { label, platform: body.platform ?? null }));
+    res.json(await ctx.licensing.activate(actorOf(req), req.user!.email, req.user!.emailVerified, body.licenceKey, req.user!.installationHash, { label, platform: body.platform ?? null }));
   });
 
   r.post('/activations/:id/deactivate', async (req, res) => {

@@ -76,6 +76,14 @@ export function adminRoutes(ctx: AppContext) {
     res.json(toUserDTO((await ctx.db.selectFrom('users').selectAll().where('id', '=', id).executeTakeFirstOrThrow())));
   });
 
+  r.post('/users/:id/verify-email', requirePermission('users:manage'), async (req, res) => {
+    const id = String(req.params.id);
+    const res1 = await ctx.db.updateTable('users').set({ email_verified_at: nowIso() }).where('id', '=', id).where('email_verified_at', 'is', null).executeTakeFirst();
+    if (Number(res1.numUpdatedRows) === 0) throw new AppError('CONFLICT', 'User not found or email already verified.');
+    await ctx.audit.record(actorOf(req), { action: 'admin.email_verified_manually', targetType: 'user', targetId: id });
+    res.json(toUserDTO(await ctx.db.selectFrom('users').selectAll().where('id', '=', id).executeTakeFirstOrThrow()));
+  });
+
   // ---------------------------------------------------------------- licences
   r.get('/licences', requirePermission('licences:read'), async (req, res) => {
     const q = parse(

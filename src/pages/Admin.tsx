@@ -232,7 +232,16 @@ function Users() {
                     ) : u.role}
                   </td>
                   <td>{fmtTime(u.createdAt)}</td>
-                  <td>{u.disabled ? 'Disabled' : 'Active'}</td>
+                  <td>
+                    {u.disabled ? 'Disabled' : 'Active'}
+                    <br />
+                    <small className="muted">{u.emailVerified ? 'email verified' : 'email unverified'} · {u.mfaEnabled ? '2FA on' : '2FA off'}</small>
+                    {!u.emailVerified && can('users:manage') && (
+                      <button className="ghost small" onClick={() => { if (confirm(`Mark ${u.email} as verified? Only do this after confirming the person's identity.`)) void post(`/admin/users/${u.id}/verify-email`).then(list.reload).catch(setError); }}>
+                        Verify email
+                      </button>
+                    )}
+                  </td>
                   <td>{u.id !== me?.user.id && <button className="ghost small" onClick={() => void change(u, { disabled: !u.disabled })}>{u.disabled ? 'Enable' : 'Disable'}</button>}</td>
                 </tr>
               ))}

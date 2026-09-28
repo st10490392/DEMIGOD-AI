@@ -79,6 +79,16 @@ const envSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().default(''),
   VAPID_SUBJECT: z.string().default('mailto:support@example.com'),
 
+  // Email (verification, password reset, notifications).
+  EMAIL_PROVIDER: z.enum(['none', 'smtp', 'log']).default('none'),
+  EMAIL_FROM: z.string().default('DEMIGOD AI <no-reply@example.com>'),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: num(587),
+  SMTP_SECURE: bool(false),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASSWORD: z.string().default(''),
+  REQUIRE_EMAIL_VERIFICATION: bool(false),
+
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 
@@ -113,6 +123,13 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     } else if (isProduction && env[key].length < 32) {
       throw new Error(`${key} must be at least 32 characters in production.`);
     }
+  }
+  if (env.EMAIL_PROVIDER === 'log' && isProduction) {
+    throw new Error('EMAIL_PROVIDER=log writes emails (including reset links) to logs and is not allowed in production.');
+  }
+  if (env.EMAIL_PROVIDER === 'smtp' && !env.SMTP_HOST) throw new Error('EMAIL_PROVIDER=smtp requires SMTP_HOST.');
+  if (env.REQUIRE_EMAIL_VERIFICATION && env.EMAIL_PROVIDER === 'none') {
+    throw new Error('REQUIRE_EMAIL_VERIFICATION=true needs an EMAIL_PROVIDER.');
   }
   if (env.AI_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY && isProduction) {
     throw new Error('AI_PROVIDER=anthropic requires ANTHROPIC_API_KEY.');

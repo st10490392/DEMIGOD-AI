@@ -5,12 +5,13 @@ import { PRODUCER_ATTRIBUTION } from '../../shared/domain';
 import { get, post } from '../api/client';
 import { FailureState, Field } from '../components/ui';
 import { useAuth } from '../state/auth';
+import { ForgotPassword } from './AccountRecovery';
 
 export default function Login() {
   const { me, login, verifyMfa } = useAuth();
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState('');
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -25,6 +26,7 @@ export default function Login() {
   }, []);
 
   if (me) return <Navigate to="/" replace />;
+  const Card = mode === 'forgot' ? 'div' : 'form';
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -46,7 +48,8 @@ export default function Login() {
 
   return (
     <div className="auth-screen">
-      <form className="panel auth-card" onSubmit={submit} noValidate>
+      {/* The forgot-password view has its own form; never nest forms. */}
+      <Card className="panel auth-card" {...(mode === 'forgot' ? {} : { onSubmit: submit, noValidate: true })}>
         <div className="brand center">
           <div className="mark" aria-hidden>
             <Zap />
@@ -56,21 +59,23 @@ export default function Login() {
             <small>AI TRADING TERMINAL</small>
           </div>
         </div>
-        <h2 className="auth-title">{challenge ? 'Two-factor authentication' : mode === 'login' ? 'Sign in' : 'Create account'}</h2>
+        <h2 className="auth-title">{challenge ? 'Two-factor authentication' : mode === 'forgot' ? 'Reset password' : mode === 'login' ? 'Sign in' : 'Create account'}</h2>
         {challenge ? (
           <>
-            <p className="muted small">Enter the 6-digit code from your authenticator app.</p>
+            <p className="muted small">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
             <Field label="Authentication code">
-              <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" autoFocus pattern="\d{6}" />
+              <input value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9A-Za-z-]/g, '').slice(0, 11))} autoComplete="one-time-code" autoFocus autoCapitalize="characters" spellCheck={false} />
             </Field>
             {error ? <FailureState error={error} compact /> : null}
-            <button className="primary wide" disabled={busy || code.length !== 6}>
+            <button className="primary wide" disabled={busy || !(/^\d{6}$/.test(code) || code.replace('-', '').length === 10)}>
               {busy ? 'Verifying…' : 'Verify'}
             </button>
             <button type="button" className="ghost wide" onClick={() => { setChallenge(null); setCode(''); setError(null); }}>
               Back
             </button>
           </>
+        ) : mode === 'forgot' ? (
+          <ForgotPassword onBack={() => setMode('login')} />
         ) : (
           <>
             {mode === 'register' && (
@@ -88,6 +93,11 @@ export default function Login() {
             <button className="primary wide" disabled={busy || !email || !password}>
               {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
             </button>
+            {mode === 'login' && (
+              <button type="button" className="ghost wide" onClick={() => { setMode('forgot'); setError(null); }}>
+                Forgot password?
+              </button>
+            )}
             {registrationEnabled && (
               <button type="button" className="ghost wide" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
                 {mode === 'login' ? 'New to DEMIGOD? Create an account' : 'Already have an account? Sign in'}
@@ -99,7 +109,7 @@ export default function Login() {
           Trading involves substantial risk. DEMIGOD provides analysis tools, not financial advice, and does not guarantee profits.
         </p>
         <p className="fine attribution">{PRODUCER_ATTRIBUTION}</p>
-      </form>
+      </Card>
     </div>
   );
 }

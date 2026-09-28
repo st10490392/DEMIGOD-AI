@@ -7,7 +7,8 @@ export interface Me {
   user: { id: string; email: string; displayName: string; role: Role };
   permissions: string[];
   licence: LicenceStatusDTO;
-  mfa: { enabled: boolean; verified: boolean; requiredForStaff: boolean };
+  mfa: { enabled: boolean; verified: boolean; requiredForStaff: boolean; recoveryCodesRemaining: number };
+  email: { verified: boolean; verificationAvailable: boolean; verificationRequired: boolean };
 }
 
 interface AuthState {

@@ -18,6 +18,7 @@ export interface UsersTable {
   mfa_secret: string | null;
   mfa_enabled: number;
   mfa_last_step: number | null;
+  email_verified_at: string | null;
 }
 
 export interface SessionsTable {
@@ -256,6 +257,24 @@ export interface AppConfigTable {
   updated_at: string;
 }
 
+export interface AuthTokensTable {
+  id: string;
+  user_id: string;
+  purpose: string;
+  token_hash: string;
+  expires_at: string;
+  used_at: string | null;
+  created_at: string;
+}
+
+export interface MfaRecoveryCodesTable {
+  id: string;
+  user_id: string;
+  code_hash: string;
+  used_at: string | null;
+  created_at: string;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -275,4 +294,6 @@ export interface Database {
   audit_events: AuditEventsTable;
   feature_flags: FeatureFlagsTable;
   app_config: AppConfigTable;
+  auth_tokens: AuthTokensTable;
+  mfa_recovery_codes: MfaRecoveryCodesTable;
 }

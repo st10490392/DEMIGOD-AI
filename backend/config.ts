@@ -92,6 +92,10 @@ const envSchema = z.object({
   SMTP_PASSWORD: z.string().default(''),
   REQUIRE_EMAIL_VERIFICATION: bool(false),
 
+  // Shared rate-limit store for multi-instance deployments (optional).
+  REDIS_URL: z.string().default(''),
+  RATE_LIMIT_ENABLED: z.string().optional(),
+
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 
@@ -103,6 +107,8 @@ export interface AppConfig extends Env {
   cookieSecure: boolean;
   /** Staff (ADMIN / CODEPHANTOM_ADMIN) must complete TOTP MFA to use admin APIs. Defaults to true in production. */
   requireStaffMfa: boolean;
+  /** Defaults to on everywhere except the test environment. */
+  rateLimitEnabled: boolean;
   trustProxy: boolean | number | string;
   flagCeilings: Record<FeatureFlag, boolean>;
   symbolMap: Record<string, string>;
@@ -155,6 +161,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     isProduction,
     corsOrigins: env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
     cookieSecure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : isProduction,
+    rateLimitEnabled: env.RATE_LIMIT_ENABLED ? ['1', 'true', 'yes', 'on'].includes(env.RATE_LIMIT_ENABLED.toLowerCase()) : env.NODE_ENV !== 'test',
     requireStaffMfa: env.REQUIRE_STAFF_MFA ? ['1', 'true', 'yes', 'on'].includes(env.REQUIRE_STAFF_MFA.toLowerCase()) : isProduction,
     trustProxy,
     symbolMap,

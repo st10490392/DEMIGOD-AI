@@ -1,3 +1,6 @@
+import type { Store } from 'express-rate-limit';
+import { RedisStore } from 'rate-limit-redis';
+import { createClient } from 'redis';
 import webpush from 'web-push';
 import { AnthropicProvider } from './ai/anthropic';
 import { ChartAnalysisService } from './ai/chart-analysis';
@@ -56,6 +59,9 @@ export interface AppContext {
   demi: DemiService;
   execution: ExecutionService;
   bridge: BridgeService;
+  /** Shared rate-limit store factory (Redis) when REDIS_URL is set. */
+  rateLimitStore?: (prefix: string) => Store;
+  redisPing?: () => Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -162,6 +168,15 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
   const demi = new DemiService(db, ai, flags, new DemiContextBuilder(signals, strategies, marketData, db));
   const bridge = new BridgeService(db, audit);
 
+  let redis: ReturnType<typeof createClient> | null = null;
+  if (config.REDIS_URL) {
+    // No offline queue: during a Redis outage commands fail fast and the limiter fails open.
+    redis = createClient({ url: config.REDIS_URL, disableOfflineQueue: true });
+    redis.on('error', (e: Error) => logger.warn('redis.error', { error: e.message }));
+    await redis.connect();
+  }
+  const redisClient = redis;
+
   return {
     config,
     db,
@@ -189,8 +204,11 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
     demi,
     execution,
     bridge,
+    rateLimitStore: redisClient ? (prefix: string) => new RedisStore({ prefix, sendCommand: (...args: string[]) => redisClient.sendCommand(args) }) : undefined,
+    redisPing: redisClient ? async () => (await redisClient.ping().catch(() => '')) === 'PONG' : undefined,
     async close() {
       scheduler.stop();
+      if (redisClient?.isOpen) await redisClient.quit();
       await db.destroy();
     },
   };

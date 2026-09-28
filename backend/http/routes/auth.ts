@@ -10,7 +10,7 @@ const password = z.string().min(10, 'Password must be at least 10 characters.').
 
 export function authRoutes(ctx: AppContext) {
   const r = Router();
-  const authLimit = limiter(ctx.config, { windowMinutes: 15, limit: 20 });
+  const authLimit = limiter(ctx, { name: 'auth', windowMinutes: 15, limit: 20 });
 
   const setCookie = (res: Response, token: string, expiresAt: string) =>
     res.cookie(SESSION_COOKIE, token, {

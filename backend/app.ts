@@ -59,7 +59,7 @@ export function createApp(ctx: AppContext): Express {
     res.setHeader('Cache-Control', 'no-store'); // never cache API/trading data in browsers or proxies
     next();
   });
-  app.use('/api', limiter(ctx.config, { windowMinutes: 1, limit: 300 }));
+  app.use('/api', limiter(ctx, { name: 'global', windowMinutes: 1, limit: 300 }));
   app.use('/api', cookieParser());
   // Small JSON bodies everywhere; the chart-scan route installs its own larger parser.
   const smallJson = express.json({ limit: '100kb' });

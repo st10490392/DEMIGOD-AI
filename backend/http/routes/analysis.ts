@@ -15,8 +15,8 @@ const listQuery = z.object({
 export function analysisRoutes(ctx: AppContext) {
   const r = Router();
   r.use(requireAuth);
-  const scanLimit = limiter(ctx.config, { windowMinutes: 1, limit: 30, perUser: true });
-  const aiLimit = limiter(ctx.config, { windowMinutes: 1, limit: 10, perUser: true });
+  const scanLimit = limiter(ctx, { name: 'scan', windowMinutes: 1, limit: 30, perUser: true });
+  const aiLimit = limiter(ctx, { name: 'ai', windowMinutes: 1, limit: 10, perUser: true });
 
   // ---------------------------------------------------------------- market data
   r.get('/market/symbols', (_req, res) => {
@@ -165,7 +165,7 @@ export function analysisRoutes(ctx: AppContext) {
   });
 
   // ---------------------------------------------------------------- execution
-  r.post('/execution', requireEntitlement(ctx, 'paper_execution'), limiter(ctx.config, { windowMinutes: 1, limit: 30, perUser: true }), async (req, res) => {
+  r.post('/execution', requireEntitlement(ctx, 'paper_execution'), limiter(ctx, { name: 'execution', windowMinutes: 1, limit: 30, perUser: true }), async (req, res) => {
     const body = parse(executionRequestSchema, req.body);
     res.json(await ctx.execution.execute(actorOf(req), body, 'USER'));
   });

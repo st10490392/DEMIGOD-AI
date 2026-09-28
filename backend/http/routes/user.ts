@@ -10,7 +10,7 @@ export function userRoutes(ctx: AppContext) {
   const r = Router();
 
   // -------------------------------------------------- MetaTrader bridge (bearer dgb_ token, no user session)
-  r.post('/bridge/heartbeat', limiter(ctx.config, { windowMinutes: 1, limit: 12 }), async (req, res) => {
+  r.post('/bridge/heartbeat', limiter(ctx, { name: 'bridge-heartbeat', windowMinutes: 1, limit: 12 }), async (req, res) => {
     const auth = req.header('authorization');
     const token = await ctx.bridge.authenticate(auth?.startsWith('Bearer ') ? auth.slice(7).trim() : undefined);
     if (!token) throw new AppError('UNAUTHENTICATED', 'Invalid bridge token.');
@@ -81,7 +81,7 @@ export function userRoutes(ctx: AppContext) {
     await ctx.demi.deleteConversation(req.user!.id, String(req.params.id));
     res.json({ ok: true });
   });
-  r.post('/demi/messages', requireEntitlement(ctx, 'demi'), limiter(ctx.config, { windowMinutes: 1, limit: 15, perUser: true }), async (req, res) => {
+  r.post('/demi/messages', requireEntitlement(ctx, 'demi'), limiter(ctx, { name: 'demi', windowMinutes: 1, limit: 15, perUser: true }), async (req, res) => {
     const body = parse(
       z.object({ conversationId: z.string().uuid().optional(), content: z.string().trim().min(1).max(4000), signalId: z.string().uuid().optional() }).strict(),
       req.body,

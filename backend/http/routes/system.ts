@@ -35,7 +35,8 @@ export function systemRoutes(ctx: AppContext) {
   r.get('/health', async (_req, res) => {
     try {
       await sql`select 1`.execute(ctx.db);
-      res.json({ ok: true, service: PRODUCT_NAME, version: APP_VERSION });
+      const redisOk = ctx.redisPing ? await ctx.redisPing() : null;
+      res.status(redisOk === false ? 503 : 200).json({ ok: redisOk !== false, service: PRODUCT_NAME, version: APP_VERSION, ...(redisOk !== null ? { redis: redisOk } : {}) });
     } catch {
       res.status(503).json({ ok: false, service: PRODUCT_NAME });
     }

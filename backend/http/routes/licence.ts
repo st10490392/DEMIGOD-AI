@@ -13,7 +13,7 @@ export function licenceRoutes(ctx: AppContext) {
     res.json(await ctx.licensing.statusFor(req.user!.id, req.user!.installationHash, isStaff(req.user!.role)));
   });
 
-  r.post('/activate', limiter(ctx.config, { windowMinutes: 15, limit: 10, perUser: true }), async (req, res) => {
+  r.post('/activate', limiter(ctx, { name: 'licence-activate', windowMinutes: 15, limit: 10, perUser: true }), async (req, res) => {
     const body = parse(
       z
         .object({

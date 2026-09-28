@@ -2,6 +2,8 @@
 type Listener = (reg: ServiceWorkerRegistration) => void;
 let onUpdate: Listener | null = null;
 let waiting: ServiceWorkerRegistration | null = null;
+/** Set only when the user chose "Update now"; the page never reloads on its own otherwise. */
+let updateRequested = false;
 
 export function onUpdateAvailable(fn: Listener) {
   onUpdate = fn;
@@ -27,10 +29,11 @@ export function registerServiceWorker() {
       // Check for a new version periodically and when the app regains focus.
       setInterval(() => void reg.update(), 60 * 60 * 1000);
       document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void reg.update());
-      let reloading = false;
+      // On a first visit the new worker claims the page (controllerchange) — that must NOT reload,
+      // or users lose whatever they were typing. Reload only after an explicit "Update now".
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (reloading) return;
-        reloading = true;
+        if (!updateRequested) return;
+        updateRequested = false;
         window.location.reload();
       });
     } catch {
@@ -40,5 +43,6 @@ export function registerServiceWorker() {
 }
 
 export function applyUpdate(reg: ServiceWorkerRegistration) {
+  updateRequested = true;
   reg.waiting?.postMessage({ type: 'SKIP_WAITING' });
 }

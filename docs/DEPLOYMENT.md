@@ -81,6 +81,12 @@ No extra configuration: manifest, icons and service worker ship in `dist/client`
 2. Users enable push in **Settings** (iOS: after adding to Home Screen).
 3. Keep the private key secret; rotating it invalidates existing subscriptions.
 
+## 7b. Email (verification & password reset)
+
+Set `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` (any transactional provider with SMTP: Postmark, SendGrid, Mailgun, Amazon SES, …). Configure SPF/DKIM/DMARC for the sending domain. `PUBLIC_APP_URL` must be the public HTTPS origin because it is used in emailed links. Optional: `REQUIRE_EMAIL_VERIFICATION=true` so every licence activation needs a verified email.
+
+Without email, password reset and email verification report `EMAIL_NOT_CONFIGURED`; support can verify an email with `cli verify-email --email …` after checking identity.
+
 ## 8. AI provider
 
 `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=<key>`, optionally `AI_MODEL` / `AI_EFFORT`. Usage is billed to the owner's Anthropic account; the per-user AI rate limits bound the cost exposure.

@@ -42,7 +42,8 @@ backend/
   context.ts       Composition root (wires every service; used by server, tests)
   app.ts           Express app: helmet/CSP, CORS allow-list, rate limit, parsers, auth, CSRF, routes, static client
   db/              Kysely factory, schema types, migrations
-  auth/            Password hashing (scrypt), sessions, permissions
+  auth/            Password hashing (scrypt), sessions, permissions, TOTP MFA, account recovery
+  email/           Email sender abstraction (SMTP, dev log, not-configured)
   licensing/       Key generation/hashing, activation, entitlement checks
   flags/           Feature flags + global kill switch
   audit/           Append-only audit log
@@ -71,7 +72,7 @@ tests/             Vitest + supertest suites
 - **Explicit failure taxonomy** (`shared/errors.ts`): every failure has a code and a category; the UI renders categories distinctly and never as NO TRADE.
 - **Versioning everywhere**: each signal stores `strategy_id` + `strategy_version` (or AI provider/model); every registered strategy version is recorded in `strategy_versions`.
 
-## Data model (migrations `001_initial`, `002_security_hardening`)
+## Data model (migrations `001_initial`, `002_security_hardening`, `003_account_recovery`)
 
 `users`, `sessions`, `licences`, `licence_activations`, `strategy_versions`, `scans`, `signals`, `notifications`, `push_subscriptions`, `user_settings`, `conversations`, `conversation_messages`, `positions`, `execution_requests`, `bridge_tokens`, `audit_events`, `feature_flags`, `app_config`.
 
@@ -82,3 +83,4 @@ Constraints worth knowing:
 - `licence_activations_licence_installation_uq` — one activation row per licence × installation.
 - CHECK constraints on enumerations (roles, statuses, directions, venues).
 - `002_security_hardening` adds login-lockout and MFA columns on `users`, `mfa_verified` on `sessions`, and triggers that make `audit_events` append-only.
+- `003_account_recovery` adds `users.email_verified_at`, `auth_tokens` (hashed single-use verification/reset tokens) and `mfa_recovery_codes`.

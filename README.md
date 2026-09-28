@@ -17,7 +17,8 @@ Market data → Scanner → Strategy Engine (versioned) → Validation → Risk 
 | Web/mobile client (React 19 + Vite, installable PWA) | Working |
 | Backend API (Express 5, TypeScript) | Working |
 | Database (Kysely: SQLite dev / PostgreSQL prod) + migrations | Working |
-| Accounts, sessions, roles (USER / ADMIN / CODEPHANTOM_ADMIN), login lockout, TOTP two-factor (required for staff in production) | Working |
+| Accounts, sessions, roles (USER / ADMIN / CODEPHANTOM_ADMIN), login lockout, TOTP two-factor with recovery codes (required for staff in production) | Working |
+| Email verification & password reset | Working — needs an SMTP provider |
 | Server-side licensing, device activation, founder lifetime licence | Working |
 | CodePhantom admin console & API | Working |
 | Market-data abstraction (Twelve Data adapter) | Working — needs owner API key |
@@ -64,7 +65,7 @@ Register in the app with that email, open **Licence**, paste the key.
 | `npm run typecheck` | TypeScript project references (client + server + tests) |
 | `npm run build` | Typecheck, build client (`dist/client`) and server bundle (`dist/server`) |
 | `npm start` | Run the production bundle (serves API + client) |
-| `npm run cli -- <cmd>` | Operator CLI: `migrate`, `create-admin`, `issue-licence`, `list-licences`, `reset-mfa`, `unlock` |
+| `npm run cli -- <cmd>` | Operator CLI: `migrate`, `create-admin`, `issue-licence`, `list-licences`, `reset-mfa`, `unlock`, `verify-email` |
 | `npm run vapid:generate` | Generate Web Push keys |
 | `npm run icons` | Regenerate PWA icons |
 

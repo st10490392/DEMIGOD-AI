@@ -151,4 +151,4 @@ See the final state of each area in the other documents under `docs/`.
 | Live / AUTO execution | NOT IMPLEMENTED | HARD-DISABLED by design |
 | MetaTrader | MOCK | Heartbeat-only reference EAs (uncompiled here); no trading |
 | News AI | NOT IMPLEMENTED | NOT IMPLEMENTED — reports NOT CONFIGURED honestly |
-| Tests | NOT IMPLEMENTED | 101 automated tests (SQLite + PostgreSQL) |
+| Tests | NOT IMPLEMENTED | 113 automated tests (SQLite + PostgreSQL) |

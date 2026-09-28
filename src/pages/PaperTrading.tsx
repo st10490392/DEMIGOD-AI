@@ -13,6 +13,22 @@ export default function PaperTrading() {
   const stats = useLoad((s) => get<{ paper: { open: number; closed: number; wins: number; losses: number; totalR: number } }>('/signals/stats', s));
   const [error, setError] = useState<unknown>(null);
   const [exit, setExit] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<{ id: string; sl: string; tp: string } | null>(null);
+
+  async function saveLevels(p: PositionDTO) {
+    if (!editing) return;
+    setError(null);
+    const send = (command: 'MODIFY_STOP' | 'MODIFY_TARGET', level: object) =>
+      post('/execution', { idempotencyKey: newIdempotencyKey(), command, venue: 'PAPER', positionId: p.id, ...level, requestedAt: new Date().toISOString() });
+    try {
+      if (editing.sl && Number(editing.sl) !== p.stopLoss) await send('MODIFY_STOP', { stopLoss: Number(editing.sl) });
+      if (editing.tp && Number(editing.tp) !== p.takeProfit) await send('MODIFY_TARGET', { takeProfit: Number(editing.tp) });
+      setEditing(null);
+      positions.reload();
+    } catch (e) {
+      setError(e);
+    }
+  }
 
   async function close(p: PositionDTO) {
     setError(null);
@@ -70,10 +86,19 @@ export default function PaperTrading() {
                       {p.closeReason && <><br /><small className="muted">{p.closeReason.replace(/_/g, ' ').toLowerCase()}</small></>}
                     </td>
                     <td>
-                      {p.status === 'OPEN' && (
-                        <div className="row">
+                      {p.status === 'OPEN' && editing?.id !== p.id && (
+                        <div className="row wrap">
                           <input className="small-input" inputMode="decimal" placeholder={status?.marketData.configured ? 'Market' : 'Exit price'} value={exit[p.id] ?? ''} onChange={(e) => setExit({ ...exit, [p.id]: e.target.value })} aria-label="Exit price" />
                           <button className="ghost small" onClick={() => void close(p)}>Close</button>
+                          <button className="ghost small" onClick={() => setEditing({ id: p.id, sl: String(p.stopLoss), tp: p.takeProfit !== null ? String(p.takeProfit) : '' })}>Edit SL/TP</button>
+                        </div>
+                      )}
+                      {p.status === 'OPEN' && editing?.id === p.id && (
+                        <div className="row wrap">
+                          <input className="small-input" inputMode="decimal" value={editing.sl} onChange={(e) => setEditing({ ...editing, sl: e.target.value })} aria-label="New stop loss" placeholder="Stop loss" />
+                          <input className="small-input" inputMode="decimal" value={editing.tp} onChange={(e) => setEditing({ ...editing, tp: e.target.value })} aria-label="New take profit" placeholder="Take profit" />
+                          <button className="secondary small" onClick={() => void saveLevels(p)}>Save</button>
+                          <button className="ghost small" onClick={() => setEditing(null)}>Cancel</button>
                         </div>
                       )}
                     </td>

@@ -1,6 +1,6 @@
 import { Copy, Power } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import type { FlagStateDTO, LicenceDTO, SystemStatusDTO, UserDTO } from '../../shared/api-types';
+import { Fragment, useState, type FormEvent } from 'react';
+import type { ActivationDTO, FlagStateDTO, LicenceDTO, SystemStatusDTO, UserDTO } from '../../shared/api-types';
 import { ENTITLEMENTS, LICENCE_TYPES } from '../../shared/domain';
 import { get, patch, post, put } from '../api/client';
 import { FailureState, Field, KV, Notice, Page, Panel, Spinner, StatusBadge, useLoad } from '../components/ui';
@@ -87,6 +87,7 @@ function Overview() {
 }
 
 function Licences() {
+  const [openDevices, setOpenDevices] = useState<string | null>(null);
   const { can } = useAuth();
   const [q, setQ] = useState('');
   const list = useLoad((s) => get<{ items: LicenceDTO[] }>(`/admin/licences?limit=200${q ? `&q=${encodeURIComponent(q)}` : ''}`, s), [q]);
@@ -173,12 +174,17 @@ function Licences() {
               <thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Licensee</th><th>Devices</th><th>Expires</th><th /></tr></thead>
               <tbody>
                 {list.data?.items.map((l) => (
-                  <tr key={l.id}>
+                  <Fragment key={l.id}>
+                  <tr>
                     <td className="mono">…{l.keyHint}</td>
                     <td>{l.type}<br /><small className="muted">{l.plan}</small></td>
                     <td><StatusBadge status={l.status} /></td>
                     <td>{l.userEmail ?? l.issuedToEmail ?? <span className="muted">unassigned</span>}</td>
-                    <td>{l.activeDevices}/{l.maxDevices}</td>
+                    <td>
+                      <button className="ghost small" aria-expanded={openDevices === l.id} onClick={() => setOpenDevices(openDevices === l.id ? null : l.id)}>
+                        {l.activeDevices}/{l.maxDevices}
+                      </button>
+                    </td>
                     <td>{l.expiresAt ? fmtTime(l.expiresAt) : 'Never'}</td>
                     <td>
                       {can('licences:manage') && l.status !== 'REVOKED' && (
@@ -190,6 +196,14 @@ function Licences() {
                       )}
                     </td>
                   </tr>
+                  {openDevices === l.id && (
+                    <tr>
+                      <td colSpan={7}>
+                        <LicenceDevices licenceId={l.id} canManage={can('licences:manage')} onChange={list.reload} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -335,5 +349,46 @@ function Audit() {
         </div>
       )}
     </Panel>
+  );
+}
+
+function LicenceDevices({ licenceId, canManage, onChange }: { licenceId: string; canManage: boolean; onChange: () => void }) {
+  const detail = useLoad((sig) => get<{ licence: LicenceDTO; activations: ActivationDTO[] }>(`/admin/licences/${licenceId}`, sig), [licenceId]);
+  const [error, setError] = useState<unknown>(null);
+  if (detail.loading) return <Spinner />;
+  if (detail.error || !detail.data) return <FailureState error={detail.error} compact />;
+  const deactivate = async (a: ActivationDTO) => {
+    if (!confirm(`Deactivate "${a.deviceLabel}"? It will need the licence key again.`)) return;
+    try {
+      await post(`/admin/activations/${a.id}/deactivate`);
+      detail.reload();
+      onChange();
+    } catch (e) {
+      setError(e);
+    }
+  };
+  return (
+    <div className="inset-list">
+      {error ? <FailureState error={error} compact /> : null}
+      {detail.data.activations.length === 0 ? (
+        <p className="muted small">No device has been activated on this licence.</p>
+      ) : (
+        <table>
+          <thead><tr><th>Device</th><th>Platform</th><th>Activated</th><th>Last seen</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {detail.data.activations.map((a) => (
+              <tr key={a.id}>
+                <td>{a.deviceLabel}</td>
+                <td>{a.platform ?? '—'}</td>
+                <td>{fmtTime(a.activatedAt)}</td>
+                <td>{fmtTime(a.lastSeenAt)}</td>
+                <td>{a.deactivatedAt ? `Deactivated ${fmtTime(a.deactivatedAt)}` : 'Active'}</td>
+                <td>{canManage && !a.deactivatedAt && <button className="ghost small" onClick={() => void deactivate(a)}>Deactivate</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }

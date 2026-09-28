@@ -215,6 +215,7 @@ td { padding: 10px; border-bottom: 1px solid #16212f; vertical-align: top; }
 .token-box code { flex: 1; overflow-wrap: anywhere; color: var(--text); }
 .codes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin: 10px 0; }
 .codes-grid code { background: var(--input); border: 1px solid var(--border-2); border-radius: 6px; padding: 6px 8px; color: var(--text); text-align: center; letter-spacing: 1px; }
+.inset-list { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
 .review { border-top: 1px solid var(--border); padding: 10px 0; }
 .execute { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 

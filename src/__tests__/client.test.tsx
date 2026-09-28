@@ -42,7 +42,7 @@ describe('installation identity', () => {
 describe('API client', () => {
   it('sends the client and installation headers and maps error bodies to typed errors', async () => {
     const calls = mockFetch(() => ({ status: 503, body: { error: { code: 'MARKET_DATA_NOT_CONFIGURED', message: 'MARKET DATA NOT CONFIGURED' } } }));
-    const err = await api('/scanner/scan', { method: 'POST', body: {} }).catch((e) => e);
+    const err = (await api('/scanner/scan', { method: 'POST', body: {} }).catch((e: unknown) => e)) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.code).toBe('MARKET_DATA_NOT_CONFIGURED');
     expect(err.status).toBe(503);
@@ -54,7 +54,7 @@ describe('API client', () => {
 
   it('reports network failures as NETWORK_ERROR and signals sign-out on 401', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
-    expect((await api('/signals').catch((e) => e)).code).toBe('NETWORK_ERROR');
+    expect(((await api('/signals').catch((e: unknown) => e)) as ApiError).code).toBe('NETWORK_ERROR');
     const onUnauth = vi.fn();
     setUnauthenticatedHandler(onUnauth);
     mockFetch(() => ({ status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'Sign in' } } }));

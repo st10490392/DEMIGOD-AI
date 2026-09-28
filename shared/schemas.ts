@@ -39,11 +39,12 @@ export const userSettingsSchema = z.object({
     .object({
       inApp: z.boolean().default(true),
       push: z.boolean().default(false),
+      email: z.boolean().default(false),
       signals: z.boolean().default(true),
       execution: z.boolean().default(true),
       system: z.boolean().default(true),
     })
-    .default({ inApp: true, push: false, signals: true, execution: true, system: true }),
+    .default({ inApp: true, push: false, email: false, signals: true, execution: true, system: true }),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 export const defaultUserSettings = (): UserSettings => userSettingsSchema.parse({});

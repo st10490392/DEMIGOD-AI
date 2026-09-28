@@ -115,6 +115,10 @@ export default function Settings() {
             </label>
           ))}
           <label className="check">
+            <input type="checkbox" checked={s.notifications.email} disabled={!me!.email.verificationAvailable || !me!.email.verified} onChange={(e) => update('notifications', { ...s.notifications, email: e.target.checked })} />
+            Email notifications {!me!.email.verificationAvailable ? '(email not configured on server)' : !me!.email.verified ? '(verify your email first)' : ''}
+          </label>
+          <label className="check">
             <input type="checkbox" checked={s.notifications.push} disabled={!pushSupported() || !status?.push.configured} onChange={(e) => void togglePush(e.target.checked)} />
             Push notifications on this device {!status?.push.configured ? '(not configured on server)' : !pushSupported() ? '(not supported here — on iPhone, add DEMIGOD to your Home Screen first)' : ''}
           </label>

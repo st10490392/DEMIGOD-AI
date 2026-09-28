@@ -21,7 +21,7 @@ import { InstrumentService } from './market-data/instruments';
 import { MarketDataService } from './market-data/service';
 import { MarketMonitor } from './monitor/service';
 import type { MarketDataProvider } from './market-data/types';
-import { NotificationService, PushSubscriptionStore, WebPushChannel, type NotificationChannel } from './notifications/service';
+import { EmailNotificationChannel, NotificationService, PushSubscriptionStore, WebPushChannel, type NotificationChannel } from './notifications/service';
 import { ScannerScheduler } from './scanner/scheduler';
 import { ScannerService } from './scanner/service';
 import { SettingsService } from './settings/service';
@@ -96,7 +96,8 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
 
   const pushStore = new PushSubscriptionStore(db);
   const pushChannel = new WebPushChannel(pushStore, logger, webpush, { publicKey: config.VAPID_PUBLIC_KEY, privateKey: config.VAPID_PRIVATE_KEY, subject: config.VAPID_SUBJECT });
-  const notifications = new NotificationService(db, logger, [pushChannel, ...(o.extraChannels ?? [])]);
+  const emailChannel = new EmailNotificationChannel(db, email, logger, config.PUBLIC_APP_URL);
+  const notifications = new NotificationService(db, logger, [pushChannel, emailChannel, ...(o.extraChannels ?? [])]);
 
   const ai =
     o.aiProvider ??

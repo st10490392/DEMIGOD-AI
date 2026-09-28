@@ -182,3 +182,22 @@ describe('licence binding requires email ownership', () => {
     expect((await admin.c.post(`/api/admin/users/${userId}/verify-email`)).status).toBe(403);
   });
 });
+
+describe('email notification channel', () => {
+  it('emails only opted-in users with a verified address', async () => {
+    const outbox = await withEmail();
+    const { c, email, userId } = await registerAndLogin(t);
+    const notify = () => t.ctx.notifications.notify(userId, { type: 'SYSTEM', title: 'DEMIGOD TEST', body: 'hello', url: '/notifications' });
+    await c.put('/api/settings', { notifications: { email: true } });
+    await notify();
+    expect(outbox.sent.filter((m) => m.subject === 'DEMIGOD TEST')).toHaveLength(0); // not verified yet
+    await client(t.app).post('/api/auth/email/verify', { token: outbox.lastTokenFor(email, '/verify-email') });
+    await notify();
+    const sent = outbox.sent.filter((m) => m.subject === 'DEMIGOD TEST');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toContain('https://app.demigod.test/notifications');
+    await c.put('/api/settings', { notifications: { email: false } });
+    await notify();
+    expect(outbox.sent.filter((m) => m.subject === 'DEMIGOD TEST')).toHaveLength(1);
+  });
+});

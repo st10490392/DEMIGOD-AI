@@ -1,6 +1,7 @@
 import type { NotificationDTO, SignalDTO } from '../../shared/api-types';
 import { userSettingsSchema, type UserSettings } from '../../shared/schemas';
 import type { DB } from '../db/database';
+import type { EmailSender } from '../email/service';
 import type { NotificationsTable } from '../db/schema';
 import type { Logger } from '../logger';
 import { nowIso, parseJson, uuid } from '../util';
@@ -82,6 +83,36 @@ export class WebPushChannel implements NotificationChannel {
         }
       }),
     );
+  }
+}
+
+/**
+ * Email channel. Sends only to VERIFIED addresses of users who opted in (Settings → Notifications).
+ * Never includes secrets; links point back to the app where access is re-checked.
+ */
+export class EmailNotificationChannel implements NotificationChannel {
+  readonly id = 'email';
+  constructor(
+    private readonly db: DB,
+    private readonly email: EmailSender,
+    private readonly logger: Logger,
+    private readonly appUrl: string,
+  ) {}
+
+  get configured() {
+    return this.email.configured;
+  }
+
+  async deliver(userId: string, message: NotificationMessage, settings: UserSettings) {
+    if (!this.email.configured || !settings.notifications.email) return;
+    const user = await this.db.selectFrom('users').select(['email', 'email_verified_at', 'disabled']).where('id', '=', userId).executeTakeFirst();
+    if (!user || user.disabled === 1 || !user.email_verified_at) return;
+    const link = message.url ? `\n\nOpen in DEMIGOD: ${this.appUrl.replace(/\/$/, '')}${message.url}` : '';
+    try {
+      await this.email.send({ to: user.email, subject: message.title, text: `${message.body}${link}\n\nManage notifications in DEMIGOD → Settings.\nDEMIGOD AI — Produced & Licensed by CodePhantom Technologies` });
+    } catch (e) {
+      this.logger.warn('notification.email_failed', { error: (e as Error).message });
+    }
   }
 }
 

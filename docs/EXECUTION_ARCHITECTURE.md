@@ -49,7 +49,7 @@ Every request is persisted in `execution_requests` (ACCEPTED / REJECTED / FAILED
 | `CLOSE_TRADE` | Exit at a user-entered price or live quote; computes realised R (against the **initial** stop); records the signal outcome as `PAPER_POSITION` |
 
 **Market monitor** (`backend/monitor/service.ts`, runs in the scheduler tick): with market data configured, open paper positions are closed at the stop loss or take profit when a closed candle after the fill reaches it (stop assumed first if one candle touches both — candles do not reveal intrabar order); open signals whose stop is traded through before execution are marked `INVALIDATED`. Without market data it does nothing — outcomes are never inferred.
-| `MODIFY_STOP` / `MODIFY_TARGET` | Validated against fill price and side |
+| `MODIFY_STOP` / `MODIFY_TARGET` | Validated against fill price and side; available in the UI (**Paper Trading → Edit SL/TP**). Realised R stays measured against the initial stop |
 | `CANCEL_PENDING` | Rejected — paper mode has no pending orders |
 
 Request fields: user (from session), `signalId`, symbol/side (from the signal — never trusted from the client), `orderType`, `stopLoss`/`takeProfit` overrides, `requestedRiskPercent`, `requestedAt`, `idempotencyKey`.

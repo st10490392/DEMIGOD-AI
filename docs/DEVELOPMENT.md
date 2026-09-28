@@ -28,16 +28,20 @@ Test harness (`tests/helpers.ts`) builds the real Express app with injected fake
 - `FakeAIProvider` — scripted replies,
 - `makeTestStrategy` — emits a BUY for pipeline tests (**contains no trading rules**).
 
-Suites: `risk`, `strategy`, `ai-validation`, `auth`, `security` (lockout, TOTP/MFA, audit immutability), `account-recovery` (email verification, password reset, recovery codes, licence email ownership), `monitor` (paper SL/TP closes, signal invalidation), `hybrid` (advisory AI review), `instruments` (position sizing), `rate-limit` (in-memory and shared Redis limits; the Redis case runs when `TEST_REDIS_URL` is set), `licensing`, `admin`, `scanner`, `execution`, `demi-history-notifications`, `platform`.
+Backend suites (`tests/`): `risk`, `strategy`, `ai-validation`, `auth`, `security` (lockout, TOTP/MFA, audit immutability), `account-recovery` (email verification, password reset, recovery codes, licence email ownership, email notifications), `monitor` (paper SL/TP closes, signal invalidation), `hybrid` (advisory AI review), `instruments` (position sizing), `rate-limit` (in-memory and shared Redis limits; the Redis case runs when `TEST_REDIS_URL` is set), `operations` (`.env.example` completeness, migration rollback/re-apply, the operator CLI incl. the Founder licence procedure, Web Push delivery, session expiry), `licensing`, `admin`, `scanner`, `execution`, `demi-history-notifications`, `platform`.
 
-## Type checking & builds
+Frontend suite (`src/__tests__/`, jsdom + Testing Library): installation identity, API client headers and typed errors, distinct failure states, sign-in, two-factor step and unauthenticated recovery routes.
+
+## Type checking, lint & builds
 
 ```bash
 npm run typecheck   # tsc -b: tsconfig.app.json (client+shared) and tsconfig.server.json (backend+shared+tests)
+npm run lint        # ESLint (typescript-eslint + react-hooks)
 npm run build       # typecheck + vite build (dist/client) + esbuild server bundle (dist/server)
+npm run check       # typecheck + lint + tests + build
 ```
 
-CI (`.github/workflows/ci.yml`) runs typecheck, tests on SQLite and PostgreSQL, and the build.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, tests on SQLite (with Redis) and PostgreSQL, and the build.
 
 ## Conventions
 

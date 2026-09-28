@@ -62,9 +62,11 @@ Register in the app with that email, open **Licence**, paste the key.
 | Command | Purpose |
 |---|---|
 | `npm run dev` / `npm run dev:server` | Client / API in watch mode |
-| `npm test` | Test suite (SQLite in-memory) |
+| `npm test` | Backend + frontend test suites (SQLite in-memory; jsdom for the client) |
 | `npm run test:pg` | Test suite against PostgreSQL (`TEST_DATABASE_URL`) |
 | `npm run typecheck` | TypeScript project references (client + server + tests) |
+| `npm run lint` | ESLint |
+| `npm run check` | Typecheck + lint + tests + build |
 | `npm run build` | Typecheck, build client (`dist/client`) and server bundle (`dist/server`) |
 | `npm start` | Run the production bundle (serves API + client) |
 | `npm run cli -- <cmd>` | Operator CLI: `migrate`, `create-admin`, `issue-licence`, `list-licences`, `reset-mfa`, `unlock`, `verify-email` |

@@ -95,6 +95,10 @@ Without email, password reset and email verification report `EMAIL_NOT_CONFIGURE
 
 `MARKET_DATA_PROVIDER=twelvedata`, `TWELVEDATA_API_KEY=<key>`. Check the plan covers the required symbols and intervals (indices like NAS100/`NDX` may need a higher tier). Adjust mappings with `MARKET_DATA_SYMBOL_MAP`. Other providers: implement `MarketDataProvider` (`backend/market-data/types.ts`).
 
+## 9b. Multiple instances
+
+When running more than one app instance, set `REDIS_URL` so rate limits are shared (otherwise each instance counts separately), and enable the background scheduler on exactly one instance. `/api/health` includes Redis status when configured.
+
 ## 10. Background scanner
 
 Enable on **exactly one** instance: `SCANNER_SCHEDULER_ENABLED=true`, `SCANNER_INTERVAL_SECONDS=300`. It scans each auto-scan user's default symbols/timeframes, creates signals and sends notifications without the client being open, and expires stale signals. Mind provider rate limits: calls ≈ users × symbols × timeframes per interval.

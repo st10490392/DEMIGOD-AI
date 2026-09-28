@@ -26,7 +26,7 @@ Market data → Scanner → Strategy Engine (versioned) → Validation → Risk 
 | Final DEMIGOD-SDCRT-v1.0 strategy | **Not implemented** — awaiting owner's rules |
 | AI chart scanner (validated structured output) | Working — needs AI provider key |
 | DEMI assistant (grounded, persisted conversations) | Working — needs AI provider key |
-| Risk engine | Working |
+| Risk engine (incl. position sizing from instrument specs, currency conversion from real quotes) | Working |
 | Signals, history, outcomes | Working |
 | Market monitor (paper SL/TP closes, signal invalidation) | Working — needs market data |
 | Hybrid advisory AI review of signals | Working — needs AI provider key |

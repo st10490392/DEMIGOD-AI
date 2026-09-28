@@ -19,6 +19,8 @@ npm test                                   # all suites, in-memory SQLite
 TEST_DATABASE_URL=postgres://postgres@localhost:5432/demigod_test npm test   # same suites on PostgreSQL
 ```
 
+Redis rate-limit test: `TEST_REDIS_URL=redis://localhost:6379/15 npm test` (flushes that Redis database).
+
 The PostgreSQL run drops and recreates the `public` schema of that database — use a throwaway database. Files run serially when `TEST_DATABASE_URL` is set.
 
 Test harness (`tests/helpers.ts`) builds the real Express app with injected fakes:
@@ -26,7 +28,7 @@ Test harness (`tests/helpers.ts`) builds the real Express app with injected fake
 - `FakeAIProvider` — scripted replies,
 - `makeTestStrategy` — emits a BUY for pipeline tests (**contains no trading rules**).
 
-Suites: `risk`, `strategy`, `ai-validation`, `auth`, `security` (lockout, TOTP/MFA, audit immutability), `account-recovery` (email verification, password reset, recovery codes, licence email ownership), `monitor` (paper SL/TP closes, signal invalidation), `hybrid` (advisory AI review), `licensing`, `admin`, `scanner`, `execution`, `demi-history-notifications`, `platform`.
+Suites: `risk`, `strategy`, `ai-validation`, `auth`, `security` (lockout, TOTP/MFA, audit immutability), `account-recovery` (email verification, password reset, recovery codes, licence email ownership), `monitor` (paper SL/TP closes, signal invalidation), `hybrid` (advisory AI review), `instruments` (position sizing), `rate-limit` (in-memory and shared Redis limits; the Redis case runs when `TEST_REDIS_URL` is set), `licensing`, `admin`, `scanner`, `execution`, `demi-history-notifications`, `platform`.
 
 ## Type checking & builds
 

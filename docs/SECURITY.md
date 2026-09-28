@@ -29,7 +29,7 @@ Security review performed during the production build. Findings from the origina
 ### Input validation & abuse limits
 - Every body/query validated with strict zod schemas (unknown fields rejected — e.g. `role` on registration).
 - JSON body limit 100 KB (7 MB only on the chart-upload route); images validated by declared MIME type **and** magic bytes, ≤ 5 MB; images are hashed, not stored.
-- Rate limits: 300 req/min/IP globally; auth 20/15 min/IP; licence activation 10/15 min/user; scans 30/min/user; AI 10–15/min/user; execution 30/min/user; bridge heartbeat 12/min/IP.
+- Rate limits (per instance, or shared across instances via Redis when `REDIS_URL` is set): 300 req/min/IP globally; auth 20/15 min/IP; licence activation 10/15 min/user; scans 30/min/user; AI 10–15/min/user; execution 30/min/user; bridge heartbeat 12/min/IP.
 - Prototype-pollution guard in settings merge.
 
 ### HTTP hardening
@@ -60,7 +60,7 @@ Recorded events include: `auth.register/login/login_failed/logout/password_chang
 
 | # | Item | Recommendation |
 |---|---|---|
-| R1 | Rate limiting is in-memory (per instance). | Use a shared store (Redis) for express-rate-limit when running more than one instance. |
+| R1 | ~~Rate limiting is per instance~~ — **resolved**: set `REDIS_URL` for shared counters. During a Redis outage limits fail open (logged) and `/api/health` returns 503 with `redis: false`. | Monitor Redis; alert on the health check. |
 | R2 | ~~No per-account lockout~~ — **resolved** (lockout after repeated failures). Locked accounts return `ACCOUNT_LOCKED`, which reveals that the email exists. | Add bot protection at the edge (e.g. Cloudflare Turnstile) for public launch. |
 | R3 | ~~No email verification or password reset~~ — **implemented**; needs an SMTP provider configured by the owner. Until then, reset is unavailable (support-assisted) and email-reserved licences can be claimed by whoever registers that email first — **issue licences to existing, identity-checked accounts** or configure email before issuing by email. | Configure `EMAIL_PROVIDER=smtp`; consider `REQUIRE_EMAIL_VERIFICATION=true`. |
 | R4 | ~~No MFA for staff~~ — **resolved** (TOTP, enforced for staff in production). Recovery codes implemented; operator CLI reset remains the last resort. Rotating `SESSION_SECRET` invalidates enrolled MFA secrets. | Consider a dedicated `MFA_ENCRYPTION_KEY`. |

@@ -83,6 +83,6 @@ After validation, the risk engine computes stop distance, R:R per target and (if
 | Valid candidate | signal created (`DETECTED` → notification → `PENDING_REVIEW`) |
 | Same candidate again on the same candle | existing signal returned, no duplicate |
 
-## Future hybrid mode
+## Hybrid mode
 
-`SignalSource` already includes `HYBRID`. The intended flow is: deterministic candidate → optional AI review/explanation attached to the signal → same validation and risk checks. AI may add commentary or lower confidence; it may not create, alter levels of, or approve a candidate. See `docs/AI_ARCHITECTURE.md`.
+Advisory AI reviews of strategy signals are implemented (see `docs/AI_ARCHITECTURE.md`). The general flow is: deterministic candidate → optional AI review/explanation attached to the signal → same validation and risk checks. AI may add commentary or lower confidence; it may not create, alter levels of, or approve a candidate. See `docs/AI_ARCHITECTURE.md`.

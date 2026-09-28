@@ -26,7 +26,7 @@ Test harness (`tests/helpers.ts`) builds the real Express app with injected fake
 - `FakeAIProvider` — scripted replies,
 - `makeTestStrategy` — emits a BUY for pipeline tests (**contains no trading rules**).
 
-Suites: `risk`, `strategy`, `ai-validation`, `auth`, `security` (lockout, TOTP/MFA, audit immutability), `account-recovery` (email verification, password reset, recovery codes, licence email ownership), `licensing`, `admin`, `scanner`, `execution`, `demi-history-notifications`, `platform`.
+Suites: `risk`, `strategy`, `ai-validation`, `auth`, `security` (lockout, TOTP/MFA, audit immutability), `account-recovery` (email verification, password reset, recovery codes, licence email ownership), `monitor` (paper SL/TP closes, signal invalidation), `hybrid` (advisory AI review), `licensing`, `admin`, `scanner`, `execution`, `demi-history-notifications`, `platform`.
 
 ## Type checking & builds
 
@@ -54,7 +54,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, tests on SQLite and PostgreSQL, 
 | Auth | `POST /api/auth/{register,login,logout,change-password}`, `POST /api/auth/mfa/{verify,setup,enable,disable,recovery-codes}`, `POST /api/auth/password/{forgot,reset}`, `POST /api/auth/email/{verify,resend}`, `GET /api/auth/me` |
 | Licence | `GET /api/licence/status`, `POST /api/licence/activate`, `POST /api/licence/activations/:id/deactivate` |
 | Analysis | `GET /api/market/symbols`, `GET /api/market/candles`, `POST /api/scanner/scan`, `POST /api/scanner/chart`, `GET /api/scans[/:id]`, `POST /api/risk/assess` |
-| Signals | `GET /api/signals[/:id]`, `GET /api/signals/stats`, `POST /api/signals/manual`, `POST /api/signals/:id/{approve,reject,cancel,outcome}` |
+| Signals | `GET /api/signals[/:id]`, `GET /api/signals/stats`, `POST /api/signals/manual`, `POST /api/signals/:id/{approve,reject,cancel,outcome}`, `GET/POST /api/signals/:id/reviews` |
 | Execution | `POST /api/execution`, `GET /api/positions`, `GET /api/execution/requests` |
 | DEMI | `GET/DELETE /api/demi/conversations[/:id]`, `POST /api/demi/messages` |
 | User | `GET/PUT /api/settings`, `GET /api/notifications`, `POST /api/notifications/read`, `POST /api/push/{subscribe,unsubscribe}` |

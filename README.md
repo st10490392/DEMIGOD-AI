@@ -28,6 +28,8 @@ Market data → Scanner → Strategy Engine (versioned) → Validation → Risk 
 | DEMI assistant (grounded, persisted conversations) | Working — needs AI provider key |
 | Risk engine | Working |
 | Signals, history, outcomes | Working |
+| Market monitor (paper SL/TP closes, signal invalidation) | Working — needs market data |
+| Hybrid advisory AI review of signals | Working — needs AI provider key |
 | Notifications (in-app + Web Push) | Working — push needs VAPID keys |
 | Paper execution with safety controls & kill switch | Working |
 | Live (real-money) / AUTO execution | **Hard-disabled** by design |

@@ -50,8 +50,9 @@ backend/
   market-data/     Provider interface, Twelve Data adapter, service
   strategy/        Contract, validation, registry, placeholder, SDCRT-v1 stub
   scanner/         Scanner service, background scheduler
+  monitor/         Market monitor: paper SL/TP closes and signal invalidation from real candles
   signals/         Signal service
-  ai/              Provider interface, Anthropic provider, chart analysis
+  ai/              Provider interface, Anthropic provider, chart analysis, hybrid signal review
   demi/            DEMI context builder + conversation service
   notifications/   Notification service, Web Push channel
   execution/       Execution service, paper + MT5 adapters
@@ -72,7 +73,7 @@ tests/             Vitest + supertest suites
 - **Explicit failure taxonomy** (`shared/errors.ts`): every failure has a code and a category; the UI renders categories distinctly and never as NO TRADE.
 - **Versioning everywhere**: each signal stores `strategy_id` + `strategy_version` (or AI provider/model); every registered strategy version is recorded in `strategy_versions`.
 
-## Data model (migrations `001_initial`, `002_security_hardening`, `003_account_recovery`)
+## Data model (migrations `001`–`005`)
 
 `users`, `sessions`, `licences`, `licence_activations`, `strategy_versions`, `scans`, `signals`, `notifications`, `push_subscriptions`, `user_settings`, `conversations`, `conversation_messages`, `positions`, `execution_requests`, `bridge_tokens`, `audit_events`, `feature_flags`, `app_config`.
 
@@ -84,3 +85,5 @@ Constraints worth knowing:
 - CHECK constraints on enumerations (roles, statuses, directions, venues).
 - `002_security_hardening` adds login-lockout and MFA columns on `users`, `mfa_verified` on `sessions`, and triggers that make `audit_events` append-only.
 - `003_account_recovery` adds `users.email_verified_at`, `auth_tokens` (hashed single-use verification/reset tokens) and `mfa_recovery_codes`.
+- `004_position_initial_stop` stores each position's stop at entry (realised R is measured against it).
+- `005_signal_reviews` stores advisory AI reviews of signals.

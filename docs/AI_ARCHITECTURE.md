@@ -47,16 +47,18 @@ To add another provider, implement `AIProvider` and select it in `backend/contex
 - **System prompt** forbids profit guarantees, invented prices, describing unsupplied strategy rules, and claiming to execute trades.
 - **No canned responses**: if the provider is unavailable, the API returns `AI_PROVIDER_UNAVAILABLE` and nothing is persisted.
 
-## Hybrid analysis (prepared, not active)
+## Hybrid analysis (implemented, advisory)
 
 ```
-Market data → Deterministic strategy → Candidate → (optional) AI review → Validated signal
+Market data → Deterministic strategy → Validation → Risk engine → Signal → (optional) AI review attached
 ```
 
-Guarantees to keep when implementing:
-- AI runs **after** `validateStrategyResult` and the risk engine, and cannot change entry/SL/TP or direction.
-- AI output is stored as commentary on the signal (`source: 'HYBRID'`), with provider/model recorded.
-- Execution checks (`ExecutionService`) are independent of any AI output.
+- `SignalReviewService` (`backend/ai/signal-review.ts`) sends the signal (read-only) plus the last 60 **closed** candles when market data is configured, and requires a strict JSON reply: `verdict` (`SUPPORTS` / `CAUTION` / `CONTRADICTS` / `INSUFFICIENT_DATA`), `summary`, `risks`. Any extra field (e.g. a new entry) or malformed output ⇒ `AI_OUTPUT_INVALID`, nothing stored.
+- Reviews are stored in `signal_reviews` with provider, model, prompt version (`signal-review-v1`), whether candles were used, and trigger. **The signal row is never written by the review** — direction, levels, status, validation, risk checks and execution controls are unaffected (covered by tests).
+- On demand: `POST /api/signals/:id/reviews` (entitlement `ai_chart`, AI rate limit); UI: **Signal → AI review**.
+- Automatic: `HYBRID_AI_REVIEW=true` reviews each new STRATEGY signal after creation (best-effort; a failed review never blocks the signal). Off by default because it consumes AI usage.
+- DEMI includes the latest review when asked about a specific signal.
+- The `HYBRID` signal source remains reserved for a future design in which AI participation is part of candidate generation; that is not implemented.
 
 ## What works without credentials
 

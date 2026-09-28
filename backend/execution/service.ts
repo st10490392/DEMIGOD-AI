@@ -226,6 +226,7 @@ export class ExecutionService {
       fill_price: fill.price,
       fill_source: fill.source,
       stop_loss: stopLoss,
+      initial_stop_loss: stopLoss,
       take_profit: takeProfit,
       volume_lots: null,
       risk_amount: settings.risk.accountBalance ? Number(((settings.risk.accountBalance * riskPercent) / 100).toFixed(2)) : null,
@@ -281,14 +282,24 @@ export class ExecutionService {
   private async close(actor: Actor, req: ExecutionRequestInput, adapter: ExecutionAdapter): Promise<PositionsTable> {
     const pos = await this.ownedOpenPosition(actor.userId, req.positionId, req.venue);
     const exit = await adapter.close({ symbol: pos.symbol, side: pos.side as TradeSide }, req.exitPrice);
-    const riskPerUnit = Math.abs(pos.fill_price - pos.stop_loss);
+    return this.finalizeClose(actor, pos, exit, 'USER_CLOSE');
+  }
+
+  /**
+   * Records a closed position, completes its signal and records the outcome from the position.
+   * Used for user closes and for the market monitor (stop-loss / take-profit hits).
+   * Realised R is measured against the initial stop (risk at entry).
+   */
+  async finalizeClose(actor: Actor, pos: PositionsTable, exit: { price: number; source: string }, reason: string): Promise<PositionsTable> {
+    const initialStop = pos.initial_stop_loss ?? pos.stop_loss;
+    const riskPerUnit = Math.abs(pos.fill_price - initialStop);
     const move = pos.side === 'BUY' ? exit.price - pos.fill_price : pos.fill_price - exit.price;
     const r = riskPerUnit > 0 ? Number((move / riskPerUnit).toFixed(2)) : 0;
-    const closed: PositionsTable = { ...pos, status: 'CLOSED', closed_at: nowIso(), exit_price: exit.price, exit_source: exit.source, realized_r: r, close_reason: 'USER_CLOSE' };
+    const closed: PositionsTable = { ...pos, status: 'CLOSED', closed_at: nowIso(), exit_price: exit.price, exit_source: exit.source, realized_r: r, close_reason: reason };
     await this.d.db.transaction().execute(async (trx) => {
       const res = await trx
         .updateTable('positions')
-        .set({ status: 'CLOSED', closed_at: closed.closed_at, exit_price: exit.price, exit_source: exit.source, realized_r: r, close_reason: 'USER_CLOSE' })
+        .set({ status: 'CLOSED', closed_at: closed.closed_at, exit_price: exit.price, exit_source: exit.source, realized_r: r, close_reason: reason })
         .where('id', '=', pos.id)
         .where('status', '=', 'OPEN')
         .executeTakeFirst();
@@ -376,6 +387,7 @@ export const toPositionDTO = (p: PositionsTable): PositionDTO => ({
   fillPrice: p.fill_price,
   fillSource: p.fill_source,
   stopLoss: p.stop_loss,
+  initialStopLoss: p.initial_stop_loss ?? p.stop_loss,
   takeProfit: p.take_profit,
   volumeLots: p.volume_lots,
   riskAmount: p.risk_amount,

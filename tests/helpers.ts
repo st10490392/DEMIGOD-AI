@@ -23,9 +23,12 @@ export class FixtureMarketDataProvider implements MarketDataProvider {
   failWith: AppError | null = null;
   lagCandles = 0;
   price = 1.1;
+  /** When set, returned instead of the generated series (test scenarios). */
+  override: Candle[] | null = null;
   constructor(private readonly now: () => Date = () => new Date()) {}
   async fetchCandles(_s: string, tf: Timeframe, limit: number): Promise<Candle[]> {
     if (this.failWith) throw this.failWith;
+    if (this.override) return this.override;
     const tfMs = TIMEFRAME_MINUTES[tf] * 60_000;
     const lastOpen = Math.floor(this.now().getTime() / tfMs) * tfMs - this.lagCandles * tfMs;
     const out: Candle[] = [];

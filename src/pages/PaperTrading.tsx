@@ -36,6 +36,11 @@ export default function PaperTrading() {
   return (
     <Page>
       <Notice tone="info">PAPER / DEMO MODE — simulated positions only. No broker is connected and no real money is used. Live execution is disabled server-side.</Notice>
+      <Notice tone={status?.marketData.configured ? 'ok' : 'warn'}>
+        {status?.marketData.configured
+          ? 'Market monitor active: open paper positions close automatically when a closed candle reaches the stop loss or take profit (stop assumed first if both are touched in one candle).'
+          : 'MARKET DATA NOT CONFIGURED — paper positions are not monitored automatically; close them manually with an exit price.'}
+      </Notice>
       {status?.execution.halted && <Notice tone="danger">EXECUTION HALTED by the kill switch.</Notice>}
       <div className="stats">
         <div className="stat"><small>OPEN</small><b>{st?.open ?? '—'}</b></div>
@@ -57,10 +62,13 @@ export default function PaperTrading() {
                     <td><Link to={`/signals/${p.signalId}`}>{p.symbol}</Link><br /><small className="muted">{fmtTime(p.openedAt)}</small></td>
                     <td><DirectionBadge direction={p.side} /></td>
                     <td>{fmtPrice(p.fillPrice)}<br /><small className="muted" title="How the simulated fill price was determined">{p.fillSource.replace(/_/g, ' ').toLowerCase()}</small></td>
-                    <td>{fmtPrice(p.stopLoss)}</td>
+                    <td>{fmtPrice(p.stopLoss)}{p.initialStopLoss !== p.stopLoss && <><br /><small className="muted">initial {fmtPrice(p.initialStopLoss)}</small></>}</td>
                     <td>{fmtPrice(p.takeProfit)}</td>
                     <td>{p.status}</td>
-                    <td>{p.realizedR !== null ? `${p.realizedR}R @ ${fmtPrice(p.exitPrice)}` : '—'}</td>
+                    <td>
+                      {p.realizedR !== null ? `${p.realizedR}R @ ${fmtPrice(p.exitPrice)}` : '—'}
+                      {p.closeReason && <><br /><small className="muted">{p.closeReason.replace(/_/g, ' ').toLowerCase()}</small></>}
+                    </td>
                     <td>
                       {p.status === 'OPEN' && (
                         <div className="row">

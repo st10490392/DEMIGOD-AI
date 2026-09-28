@@ -147,6 +147,7 @@ export interface PositionDTO {
   fillPrice: number;
   fillSource: string;
   stopLoss: number;
+  initialStopLoss: number;
   takeProfit: number | null;
   volumeLots: number | null;
   riskAmount: number | null;

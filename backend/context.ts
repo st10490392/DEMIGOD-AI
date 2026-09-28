@@ -17,6 +17,7 @@ import { LicensingService } from './licensing/service';
 import { createLogger, type Logger } from './logger';
 import { NotConfiguredMarketDataProvider, TwelveDataProvider } from './market-data/providers';
 import { MarketDataService } from './market-data/service';
+import { MarketMonitor } from './monitor/service';
 import type { MarketDataProvider } from './market-data/types';
 import { NotificationService, PushSubscriptionStore, WebPushChannel, type NotificationChannel } from './notifications/service';
 import { ScannerScheduler } from './scanner/scheduler';
@@ -47,6 +48,7 @@ export interface AppContext {
   chartAnalysis: ChartAnalysisService;
   scanner: ScannerService;
   scheduler: ScannerScheduler;
+  monitor: MarketMonitor;
   demi: DemiService;
   execution: ExecutionService;
   bridge: BridgeService;
@@ -142,7 +144,8 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
     }
   };
 
-  const scheduler = new ScannerScheduler({ scanner, settings, licensing, signals, flags, marketData, logger, intervalSeconds: config.SCANNER_INTERVAL_SECONDS });
+  const monitor = new MarketMonitor({ db, logger, marketData, signals, execution, notifications, now: o.now });
+  const scheduler = new ScannerScheduler({ scanner, settings, licensing, signals, flags, marketData, monitor, logger, intervalSeconds: config.SCANNER_INTERVAL_SECONDS });
   const demi = new DemiService(db, ai, flags, new DemiContextBuilder(signals, strategies, marketData));
   const bridge = new BridgeService(db, audit);
 
@@ -167,6 +170,7 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
     chartAnalysis,
     scanner,
     scheduler,
+    monitor,
     demi,
     execution,
     bridge,

@@ -107,7 +107,7 @@ describe('deterministic scanner', () => {
     const u = await licensedUser(t);
     await u.c.put('/api/settings', { autoScan: true, defaultSymbols: ['EURUSD', 'XAUUSD'], defaultTimeframes: ['H1'] });
     const result = await t.ctx.scheduler.tick();
-    expect(result).toEqual({ scanned: 2, failed: 0, skipped: null });
+    expect(result).toMatchObject({ scanned: 2, failed: 0, skipped: null });
     const scans = (await u.c.get('/api/scans')).body.items;
     expect(scans.every((s: { trigger: string }) => s.trigger === 'SCHEDULER')).toBe(true);
     expect((await u.c.get('/api/notifications')).body.unread).toBe(2);

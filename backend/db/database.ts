@@ -6,6 +6,7 @@ import type { Database } from './schema';
 import * as m001 from './migrations/001_initial';
 import * as m002 from './migrations/002_security_hardening';
 import * as m003 from './migrations/003_account_recovery';
+import * as m004 from './migrations/004_position_initial_stop';
 
 export type DB = Kysely<Database>;
 
@@ -14,6 +15,7 @@ const MIGRATIONS: Record<string, Migration> = {
   '001_initial': m001,
   '002_security_hardening': m002,
   '003_account_recovery': m003,
+  '004_position_initial_stop': m004,
 };
 
 class StaticMigrationProvider implements MigrationProvider {

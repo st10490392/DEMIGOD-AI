@@ -207,6 +207,8 @@ export interface PositionsTable {
   fill_price: number;
   fill_source: string;
   stop_loss: number;
+  /** Stop at entry; realised R is measured against this. Null only for legacy rows. */
+  initial_stop_loss: number | null;
   take_profit: number | null;
   volume_lots: number | null;
   risk_amount: number | null;

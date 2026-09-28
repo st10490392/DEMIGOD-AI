@@ -3,6 +3,7 @@ import type { FlagService } from '../flags/service';
 import type { LicensingService } from '../licensing/service';
 import type { Logger } from '../logger';
 import type { MarketDataService } from '../market-data/service';
+import type { MarketMonitor, MonitorResult } from '../monitor/service';
 import type { SettingsService } from '../settings/service';
 import type { SignalService } from '../signals/service';
 import type { ScannerService } from './service';
@@ -26,6 +27,7 @@ export class ScannerScheduler {
       signals: SignalService;
       flags: FlagService;
       marketData: MarketDataService;
+      monitor: MarketMonitor;
       logger: Logger;
       intervalSeconds: number;
     },
@@ -48,15 +50,17 @@ export class ScannerScheduler {
   }
 
   /** One pass. Exposed for tests and for an admin "run now". */
-  async tick(): Promise<{ scanned: number; failed: number; skipped: string | null }> {
+  async tick(): Promise<{ scanned: number; failed: number; skipped: string | null; monitor?: MonitorResult }> {
     if (this.running) return { scanned: 0, failed: 0, skipped: 'already running' };
     this.running = true;
     let scanned = 0;
     let failed = 0;
     try {
       await this.deps.signals.expireStale();
-      if (!(await this.deps.flags.isEnabled('SCANNER_ENABLED'))) return { scanned, failed, skipped: 'scanner disabled' };
-      if (!this.deps.marketData.configured) return { scanned, failed, skipped: 'market data not configured' };
+      // Monitor open paper positions / signals first (independent of the scanner flag).
+      const monitor = await this.deps.monitor.run();
+      if (!(await this.deps.flags.isEnabled('SCANNER_ENABLED'))) return { scanned, failed, skipped: 'scanner disabled', monitor };
+      if (!this.deps.marketData.configured) return { scanned, failed, skipped: 'market data not configured', monitor };
       for (const { userId, settings } of await this.deps.settings.usersWithAutoScan()) {
         const status = await this.deps.licensing.statusFor(userId, null);
         // Background scans require a licence that is itself valid (device checks apply to interactive use).
@@ -73,7 +77,7 @@ export class ScannerScheduler {
         }
       }
       this.lastError = null;
-      return { scanned, failed, skipped: null };
+      return { scanned, failed, skipped: null, monitor };
     } catch (e) {
       this.lastError = (e as Error).message;
       this.deps.logger.error('scanner.tick_failed', { error: this.lastError });

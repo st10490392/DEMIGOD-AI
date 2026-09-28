@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { assessRisk } from '../../shared/risk';
 import type { UserSettings } from '../../shared/schemas';
+import { INSTRUMENT_PROFILES } from '../../shared/instruments';
 import { get } from '../api/client';
 import { Field, KV, Notice, Page, Panel } from '../components/ui';
 import { fmtPrice } from '../lib/format';
@@ -18,6 +19,22 @@ export default function RiskEngine() {
   const [pointSize, setPointSize] = useState('');
   const [valuePerPoint, setValuePerPoint] = useState('');
   const [minRR, setMinRR] = useState(1.5);
+  const [symbol, setSymbol] = useState('');
+  const [specNotes, setSpecNotes] = useState<string[]>([]);
+
+  async function loadSpec(sym: string) {
+    setSymbol(sym);
+    setSpecNotes([]);
+    if (!sym) return;
+    try {
+      const r = await get<{ spec: { pointSize?: number; valuePerPointPerLot?: number } | null; notes: string[] }>(`/risk/instrument?symbol=${sym}&currency=${currency}`);
+      setPointSize(r.spec?.pointSize ? String(r.spec.pointSize) : '');
+      setValuePerPoint(r.spec?.valuePerPointPerLot ? String(r.spec.valuePerPointPerLot) : '');
+      setSpecNotes(r.notes);
+    } catch (e) {
+      setSpecNotes([(e as Error).message]);
+    }
+  }
 
   useEffect(() => {
     get<UserSettings>('/settings')
@@ -66,6 +83,15 @@ export default function RiskEngine() {
           </div>
           <details>
             <summary>Instrument metadata (for position sizing)</summary>
+            <Field label="Instrument preset">
+              <select value={symbol} onChange={(e) => void loadSpec(e.target.value)}>
+                <option value="">Custom (enter below)</option>
+                {Object.keys(INSTRUMENT_PROFILES).map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </Field>
+            {specNotes.map((n) => <p key={n} className="fine">{n}</p>)}
             <div className="form-row">
               <Field label="Point size" hint="e.g. 0.0001 for EURUSD pips"><input inputMode="decimal" value={pointSize} onChange={(e) => setPointSize(e.target.value)} /></Field>
               <Field label={`Value per point per lot (${currency})`} hint="From your broker's contract specification"><input inputMode="decimal" value={valuePerPoint} onChange={(e) => setValuePerPoint(e.target.value)} /></Field>

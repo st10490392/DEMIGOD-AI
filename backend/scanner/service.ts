@@ -10,6 +10,7 @@ import type { ScansTable, SignalsTable } from '../db/schema';
 import { AppError, isAppError } from '../errors';
 import type { FlagService } from '../flags/service';
 import type { Logger } from '../logger';
+import type { InstrumentService } from '../market-data/instruments';
 import type { MarketDataService } from '../market-data/service';
 import type { Candle } from '../market-data/types';
 import type { NotificationService } from '../notifications/service';
@@ -36,6 +37,7 @@ interface Deps {
   audit: AuditService;
   flags: FlagService;
   marketData: MarketDataService;
+  instruments: InstrumentService;
   strategies: StrategyRegistry;
   signals: SignalService;
   settings: SettingsService;
@@ -116,8 +118,9 @@ export class ScannerService {
       }
 
       const settings = await this.d.settings.get(userId);
+      const instrument = await this.d.instruments.resolve(symbol, settings.risk.accountCurrency);
       const risk = assessRisk(
-        { direction: r.direction, entry: r.entry, stopLoss: r.stopLoss, takeProfits: r.takeProfits, accountBalance: settings.risk.accountBalance, riskPercent: settings.risk.riskPercent },
+        { direction: r.direction, entry: r.entry, stopLoss: r.stopLoss, takeProfits: r.takeProfits, accountBalance: settings.risk.accountBalance, riskPercent: settings.risk.riskPercent, instrument: instrument.spec },
         { maxRiskPercent: this.d.maxRiskPercent, minRiskReward: settings.risk.minRiskReward },
       );
       if (!risk.stopDistance) throw new AppError('STRATEGY_FAILED', 'Risk engine rejected the candidate geometry.', risk.errors);
@@ -208,8 +211,9 @@ export class ScannerService {
       const tf = a.timeframe ?? hints.timeframe ?? '';
       if (out.tradeable && hints.saveAsSignal && symbol && tf) {
         const settings = await this.d.settings.get(userId);
+        const instrument = await this.d.instruments.resolve(symbol, settings.risk.accountCurrency);
         const risk = assessRisk(
-          { direction: a.direction, entry: a.entry, stopLoss: a.stopLoss, takeProfits: a.takeProfits, accountBalance: settings.risk.accountBalance, riskPercent: settings.risk.riskPercent },
+          { direction: a.direction, entry: a.entry, stopLoss: a.stopLoss, takeProfits: a.takeProfits, accountBalance: settings.risk.accountBalance, riskPercent: settings.risk.riskPercent, instrument: instrument.spec },
           { maxRiskPercent: this.d.maxRiskPercent, minRiskReward: settings.risk.minRiskReward },
         );
         signal = await this.d.signals.create({

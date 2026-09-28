@@ -17,6 +17,7 @@ import { FlagService } from './flags/service';
 import { LicensingService } from './licensing/service';
 import { createLogger, type Logger } from './logger';
 import { NotConfiguredMarketDataProvider, TwelveDataProvider } from './market-data/providers';
+import { InstrumentService } from './market-data/instruments';
 import { MarketDataService } from './market-data/service';
 import { MarketMonitor } from './monitor/service';
 import type { MarketDataProvider } from './market-data/types';
@@ -39,6 +40,7 @@ export interface AppContext {
   accounts: AccountService;
   licensing: LicensingService;
   marketData: MarketDataService;
+  instruments: InstrumentService;
   strategies: StrategyRegistry;
   signals: SignalService;
   settings: SettingsService;
@@ -85,6 +87,7 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
     (config.MARKET_DATA_PROVIDER === 'twelvedata' && config.TWELVEDATA_API_KEY ? new TwelveDataProvider(config.TWELVEDATA_API_KEY) : new NotConfiguredMarketDataProvider());
   const marketData = new MarketDataService(provider, { staleAfterCandles: config.MARKET_DATA_STALE_CANDLES, symbolOverrides: config.symbolMap, now: o.now });
 
+  const instruments = new InstrumentService(marketData);
   const strategies = new StrategyRegistry(db, audit, o.strategies ?? ENGINES, config.STRATEGY_ID);
   await strategies.init();
 
@@ -109,6 +112,7 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
     audit,
     flags,
     marketData,
+    instruments,
     strategies,
     signals,
     settings,
@@ -127,6 +131,7 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
     signals,
     settings,
     notifications,
+    instruments,
     adapters: { PAPER: new PaperExecutionAdapter(marketData), LIVE: new Mt5BridgeAdapter() },
     limits: {
       maxRiskPercent: config.MAX_RISK_PER_TRADE_PERCENT,
@@ -167,6 +172,7 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
     accounts,
     licensing,
     marketData,
+    instruments,
     strategies,
     signals,
     settings,

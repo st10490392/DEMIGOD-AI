@@ -1,6 +1,6 @@
 import type { ExecutionResultDTO, PositionDTO } from '../../shared/api-types';
 import type { ExecutionVenue, TradeSide } from '../../shared/domain';
-import { validateTradeGeometry } from '../../shared/risk';
+import { assessRisk, validateTradeGeometry } from '../../shared/risk';
 import type { ExecutionRequestInput } from '../../shared/schemas';
 import { LIVE_ELIGIBLE_SOURCES } from '../../shared/signal-state';
 import type { AuditActor, AuditService } from '../audit/service';
@@ -9,6 +9,7 @@ import type { PositionsTable, SignalsTable } from '../db/schema';
 import { AppError, isAppError, isUniqueViolation } from '../errors';
 import type { FlagService } from '../flags/service';
 import type { Logger } from '../logger';
+import type { InstrumentService } from '../market-data/instruments';
 import type { NotificationService } from '../notifications/service';
 import type { SettingsService } from '../settings/service';
 import type { SignalService } from '../signals/service';
@@ -32,6 +33,7 @@ interface Deps {
   signals: SignalService;
   settings: SettingsService;
   notifications: NotificationService;
+  instruments: InstrumentService;
   adapters: Record<ExecutionVenue, ExecutionAdapter>;
   limits: ExecutionLimits;
   now?: () => Date;
@@ -214,6 +216,10 @@ export class ExecutionService {
       throw new AppError('SIGNAL_NOT_EXECUTABLE', 'Current price is already beyond the stop loss; the setup is invalid.');
     }
 
+    // Size the position from the actual fill and stop when the instrument specification permits.
+    const instrument = await this.d.instruments.resolve(signal.symbol, settings.risk.accountCurrency);
+    const sizing = assessRisk({ direction: side, entry: fill.price, stopLoss, takeProfits: takeProfit !== null ? [takeProfit] : [], accountBalance: settings.risk.accountBalance, riskPercent, instrument: instrument.spec });
+
     const position: PositionsTable = {
       id: uuid(),
       user_id: actor.userId,
@@ -228,7 +234,7 @@ export class ExecutionService {
       stop_loss: stopLoss,
       initial_stop_loss: stopLoss,
       take_profit: takeProfit,
-      volume_lots: null,
+      volume_lots: sizing.positionSizeLots || null,
       risk_amount: settings.risk.accountBalance ? Number(((settings.risk.accountBalance * riskPercent) / 100).toFixed(2)) : null,
       risk_percent: riskPercent,
       status: 'OPEN',

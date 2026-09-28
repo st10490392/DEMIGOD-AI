@@ -68,6 +68,7 @@ export function analysisRoutes(ctx: AppContext) {
           entry: z.number().finite(),
           stopLoss: z.number().finite(),
           takeProfits: z.array(z.number().finite()).max(5),
+          symbol: symbolSchema.optional(),
           accountBalance: z.number().finite().nullable().optional(),
           riskPercent: z.number().finite().nullable().optional(),
           instrument: z
@@ -79,7 +80,15 @@ export function analysisRoutes(ctx: AppContext) {
       req.body,
     );
     const settings = await ctx.settings.get(req.user!.id);
-    res.json(assessRisk(body, { maxRiskPercent: ctx.config.MAX_RISK_PER_TRADE_PERCENT, minRiskReward: settings.risk.minRiskReward }));
+    const resolved = body.symbol && !body.instrument ? await ctx.instruments.resolve(body.symbol, settings.risk.accountCurrency) : null;
+    const { symbol: _symbol, ...input } = body;
+    res.json({ ...assessRisk({ ...input, instrument: body.instrument ?? resolved?.spec }, { maxRiskPercent: ctx.config.MAX_RISK_PER_TRADE_PERCENT, minRiskReward: settings.risk.minRiskReward }), instrument: resolved });
+  });
+
+  r.get('/risk/instrument', async (req, res) => {
+    const q = parse(z.object({ symbol: symbolSchema, currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional() }), req.query);
+    const settings = await ctx.settings.get(req.user!.id);
+    res.json(await ctx.instruments.resolve(q.symbol, q.currency ?? settings.risk.accountCurrency));
   });
 
   // ---------------------------------------------------------------- signals
@@ -99,8 +108,9 @@ export function analysisRoutes(ctx: AppContext) {
   r.post('/signals/manual', async (req, res) => {
     const body = parse(manualSignalSchema, req.body);
     const settings = await ctx.settings.get(req.user!.id);
+    const instrument = await ctx.instruments.resolve(body.symbol, settings.risk.accountCurrency);
     const risk = assessRisk(
-      { ...body, accountBalance: settings.risk.accountBalance, riskPercent: settings.risk.riskPercent },
+      { ...body, accountBalance: settings.risk.accountBalance, riskPercent: settings.risk.riskPercent, instrument: instrument.spec },
       { maxRiskPercent: ctx.config.MAX_RISK_PER_TRADE_PERCENT, minRiskReward: settings.risk.minRiskReward },
     );
     if (!risk.valid && risk.stopDistance === null) return res.status(400).json({ error: { code: 'VALIDATION_FAILED', message: 'Invalid trade geometry.', details: risk.errors } });

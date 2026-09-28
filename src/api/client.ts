@@ -39,7 +39,7 @@ export async function api<T>(path: string, opts: { method?: Method; body?: unkno
     throw new ApiError('NETWORK_ERROR', 'Cannot reach the DEMIGOD service. Check your connection.', 0);
   }
   const text = await res.text();
-  let data: unknown = null;
+  let data: unknown;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {

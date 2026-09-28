@@ -19,6 +19,7 @@ export class DemiContextBuilder {
     private readonly signals: SignalService,
     private readonly strategies: StrategyRegistry,
     private readonly marketData: MarketDataService,
+    private readonly db: DB,
   ) {}
 
   async build(userId: string, focusSignalId?: string): Promise<string> {
@@ -37,6 +38,8 @@ export class DemiContextBuilder {
     if (focusSignalId) {
       const s = this.signals.toDTO(await this.signals.get(userId, focusSignalId));
       lines.push('', 'FOCUS SIGNAL (the user is asking about this one):', JSON.stringify(s, null, 1));
+      const review = await this.db.selectFrom('signal_reviews').selectAll().where('signal_id', '=', focusSignalId).orderBy('created_at', 'desc').executeTakeFirst();
+      if (review) lines.push(`Latest advisory AI review (${review.created_at}, ${review.model}, data: ${review.data_used}): ${review.verdict} — ${review.summary}`);
     }
     if (recent.length) {
       lines.push('', "User's most recent DEMIGOD signals (from the DEMIGOD database):");

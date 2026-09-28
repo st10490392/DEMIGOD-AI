@@ -67,6 +67,9 @@ const envSchema = z.object({
   MARKET_DATA_SYMBOL_MAP: z.string().default(''),
   MARKET_DATA_STALE_CANDLES: num(3),
 
+  // Hybrid analysis: automatically request an advisory AI review for each new strategy signal (costs AI usage).
+  HYBRID_AI_REVIEW: bool(false),
+
   // Strategy.
   STRATEGY_ID: z.string().default('demigod-placeholder'),
 

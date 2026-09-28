@@ -1,6 +1,7 @@
 import webpush from 'web-push';
 import { AnthropicProvider } from './ai/anthropic';
 import { ChartAnalysisService } from './ai/chart-analysis';
+import { SignalReviewService } from './ai/signal-review';
 import { NotConfiguredAIProvider, type AIProvider } from './ai/provider';
 import { AccountService } from './auth/account';
 import { AuditService } from './audit/service';
@@ -46,6 +47,7 @@ export interface AppContext {
   pushChannel: WebPushChannel;
   ai: AIProvider;
   chartAnalysis: ChartAnalysisService;
+  reviews: SignalReviewService;
   scanner: ScannerService;
   scheduler: ScannerScheduler;
   monitor: MarketMonitor;
@@ -99,6 +101,7 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
       ? new AnthropicProvider({ apiKey: config.ANTHROPIC_API_KEY, model: config.AI_MODEL, effort: config.AI_EFFORT, refusalFallback: config.AI_REFUSAL_FALLBACK, timeoutMs: config.AI_TIMEOUT_MS })
       : new NotConfiguredAIProvider());
   const chartAnalysis = new ChartAnalysisService(ai);
+  const reviews = new SignalReviewService({ db, ai, flags, audit, signals, marketData });
 
   const scanner = new ScannerService({
     db,
@@ -136,6 +139,10 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
 
   // AUTO mode hook: only fires when the user chose AUTO *and* the server flag allows it (checked again inside).
   scanner.onSignal = async (userId, signal, userSettings) => {
+    // Hybrid mode (optional): attach an advisory AI review. It cannot alter the signal.
+    if (config.HYBRID_AI_REVIEW && ai.configured && signal.source === 'STRATEGY') {
+      await reviews.review(userId, signal.id, 'AUTO').catch((e) => logger.warn('hybrid.review_failed', { signalId: signal.id, error: (e as Error).message }));
+    }
     if (userSettings.analysisMode !== 'AUTO') return;
     try {
       await execution.autoExecute(userId, signal);
@@ -146,7 +153,7 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
 
   const monitor = new MarketMonitor({ db, logger, marketData, signals, execution, notifications, now: o.now });
   const scheduler = new ScannerScheduler({ scanner, settings, licensing, signals, flags, marketData, monitor, logger, intervalSeconds: config.SCANNER_INTERVAL_SECONDS });
-  const demi = new DemiService(db, ai, flags, new DemiContextBuilder(signals, strategies, marketData));
+  const demi = new DemiService(db, ai, flags, new DemiContextBuilder(signals, strategies, marketData, db));
   const bridge = new BridgeService(db, audit);
 
   return {
@@ -168,6 +175,7 @@ export async function createContext(config: AppConfig, o: ContextOverrides = {})
     pushChannel,
     ai,
     chartAnalysis,
+    reviews,
     scanner,
     scheduler,
     monitor,

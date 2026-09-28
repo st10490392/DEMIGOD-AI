@@ -141,6 +141,14 @@ export function analysisRoutes(ctx: AppContext) {
     });
   }
 
+  r.get('/signals/:id/reviews', async (req, res) => {
+    res.json({ items: await ctx.reviews.list(req.user!.id, String(req.params.id)) });
+  });
+
+  r.post('/signals/:id/reviews', requireEntitlement(ctx, 'ai_chart'), aiLimit, async (req, res) => {
+    res.status(201).json(await ctx.reviews.review(req.user!.id, String(req.params.id), 'USER'));
+  });
+
   r.post('/signals/:id/outcome', async (req, res) => {
     const body = parse(recordOutcomeSchema, req.body);
     res.json(ctx.signals.toDTO(await ctx.signals.recordOutcome(actorOf(req), String(req.params.id), body)));

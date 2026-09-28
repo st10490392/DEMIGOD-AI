@@ -277,6 +277,21 @@ export interface MfaRecoveryCodesTable {
   created_at: string;
 }
 
+export interface SignalReviewsTable {
+  id: string;
+  signal_id: string;
+  user_id: string;
+  provider: string;
+  model: string;
+  prompt_version: string;
+  verdict: string;
+  summary: string;
+  risks: string;
+  data_used: string;
+  trigger: string;
+  created_at: string;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -298,4 +313,5 @@ export interface Database {
   app_config: AppConfigTable;
   auth_tokens: AuthTokensTable;
   mfa_recovery_codes: MfaRecoveryCodesTable;
+  signal_reviews: SignalReviewsTable;
 }

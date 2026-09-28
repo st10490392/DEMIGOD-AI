@@ -1,7 +1,7 @@
 import { Plus, Signal } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { ExecutionResultDTO, PositionDTO, SignalDTO } from '../../shared/api-types';
+import type { ExecutionResultDTO, PositionDTO, SignalDTO, SignalReviewDTO } from '../../shared/api-types';
 import { SIGNAL_OUTCOMES, TIMEFRAMES } from '../../shared/domain';
 import { canTransition } from '../../shared/signal-state';
 import { get, newIdempotencyKey, post } from '../api/client';
@@ -198,6 +198,7 @@ export function SignalDetail() {
               </p>
             )}
           </Panel>
+          {s.direction !== 'NO_TRADE' && <ReviewPanel s={s} />}
           {s.direction !== 'NO_TRADE' && <OutcomePanel s={s} onSaved={sig.reload} />}
         </div>
       </div>
@@ -237,6 +238,44 @@ function OutcomePanel({ s, onSaved }: { s: SignalDTO; onSaved: () => void }) {
           <button className="secondary">Save outcome</button>
         </form>
       )}
+    </Panel>
+  );
+}
+
+const VERDICT_TONE: Record<SignalReviewDTO['verdict'], string> = { SUPPORTS: 'buy', CAUTION: 'none', CONTRADICTS: 'sell', INSUFFICIENT_DATA: 'muted' };
+
+function ReviewPanel({ s }: { s: SignalDTO }) {
+  const { status } = useAuth();
+  const reviews = useLoad((sig) => get<{ items: SignalReviewDTO[] }>(`/signals/${s.id}/reviews`, sig), [s.id]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const request = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await post(`/signals/${s.id}/reviews`);
+      reviews.reload();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel title="AI review" kicker="ADVISORY · CANNOT CHANGE THIS SETUP" actions={<Link className="link" to={`/demi?signal=${s.id}`}>Ask DEMI →</Link>}>
+      <p className="muted small">An independent AI opinion on this setup using the data DEMIGOD holds. It never changes direction, levels or status.</p>
+      {reviews.data?.items.map((r) => (
+        <div key={r.id} className="review">
+          <b className={VERDICT_TONE[r.verdict]}>{r.verdict.replace('_', ' ')}</b>
+          <small className="muted"> · {r.model} · {r.dataUsed === 'CANDLES' ? 'with market candles' : 'setup only, no market data'} · {fmtTime(r.createdAt)}{r.trigger === 'AUTO' ? ' · automatic' : ''}</small>
+          <p className="reason">{r.summary}</p>
+          {r.risks.map((x, i) => <p key={i} className="reason warn">⚠ {x}</p>)}
+        </div>
+      ))}
+      {error ? <FailureState error={error} compact /> : null}
+      <button className="secondary small" disabled={busy || !status?.ai.configured} onClick={() => void request()}>
+        {busy ? 'Reviewing…' : status?.ai.configured ? 'Request AI review' : 'AI provider not configured'}
+      </button>
     </Panel>
   );
 }

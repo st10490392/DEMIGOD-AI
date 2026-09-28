@@ -106,6 +106,20 @@ export interface SignalDTO {
   executable: boolean;
 }
 
+export interface SignalReviewDTO {
+  id: string;
+  signalId: string;
+  provider: string;
+  model: string;
+  promptVersion: string;
+  verdict: 'SUPPORTS' | 'CAUTION' | 'CONTRADICTS' | 'INSUFFICIENT_DATA';
+  summary: string;
+  risks: string[];
+  dataUsed: 'CANDLES' | 'SIGNAL_ONLY';
+  trigger: 'USER' | 'AUTO';
+  createdAt: string;
+}
+
 export interface ScanDTO {
   id: string;
   kind: 'STRATEGY' | 'AI_CHART';

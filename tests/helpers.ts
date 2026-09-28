@@ -50,8 +50,10 @@ export class FakeAIProvider implements AIProvider {
   readonly configured = true;
   replies: string[] = [];
   lastSystem = '';
-  async chat(req: { system: string }): Promise<AICompletion> {
+  lastMessages: { role: string; content: string }[] = [];
+  async chat(req: { system: string; messages: { role: string; content: string }[] }): Promise<AICompletion> {
     this.lastSystem = req.system;
+    this.lastMessages = req.messages;
     return { text: this.replies.shift() ?? 'ok', provider: this.id, model: this.model };
   }
   async analyzeImage(req: { system: string }): Promise<AICompletion> {

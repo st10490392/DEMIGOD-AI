@@ -48,9 +48,11 @@ export async function createDatabase(url: string): Promise<DB> {
 /** True when the database (or transaction) runs on PostgreSQL. */
 export const isPostgres = (db: DB): boolean => db.getExecutor().adapter instanceof PostgresAdapter;
 
+/** Migrator over the bundled migrations (also used by tests to verify every `down` step). */
+export const createMigrator = (db: DB): Migrator => new Migrator({ db, provider: new StaticMigrationProvider() });
+
 export async function migrateToLatest(db: DB): Promise<string[]> {
-  const migrator = new Migrator({ db, provider: new StaticMigrationProvider() });
-  const { error, results } = await migrator.migrateToLatest();
+  const { error, results } = await createMigrator(db).migrateToLatest();
   if (error) throw error instanceof Error ? error : new Error(String(error));
   return (results ?? []).filter((r) => r.status === 'Success').map((r) => r.migrationName);
 }

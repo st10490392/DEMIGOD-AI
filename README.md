@@ -87,3 +87,9 @@ Trading on margin carries a high risk of loss. DEMIGOD provides analysis tools, 
 ---
 
 DEMIGOD AI · Produced & Licensed by CodePhantom Technologies · Product owner: Omarger Baloyi
+
+---
+
+## Project status update — 13 October 2026
+
+Private delivery branch `feature/demigod-production-build` was reported at commit `949027e`, with PWA, backend, licensing and admin handoff. The final SDCRT strategy still requires the owner's rules and backtesting; placeholder NO TRADE is not a production strategy. No live trading or public commercialization is claimed.

@@ -22,7 +22,9 @@ Market data → Scanner → Strategy Engine (versioned) → Validation → Risk 
 | CodePhantom admin console & API | Working |
 | Market-data abstraction (Twelve Data adapter) | Working — needs owner API key |
 | Deterministic scanner + Strategy Engine contract | Working with a **placeholder** strategy (always NO TRADE) |
-| Final DEMIGOD-SDCRT-v1.0 strategy | **Not implemented** — awaiting owner's rules |
+| DEMIGOD-SDCRT-v1.0 strategy (Supply & Demand + CRT) | **Not implemented** — awaiting owner's rules |
+| DEMIGOD-LSDF-v1.0 strategy (Liquidity Sweep → Displacement → FVG) | Implemented from the owner's rules, registered, **not the default**; unvalidated on real data |
+| Fund system: Shield, backtester, 7 gates, journal, agent prompts | Working, paper only — see [`docs/FUND.md`](docs/FUND.md) |
 | AI chart scanner (validated structured output) | Working — needs AI provider key |
 | DEMI assistant (grounded, persisted conversations) | Working — needs AI provider key |
 | Risk engine | Working |
@@ -65,6 +67,7 @@ Register in the app with that email, open **Licence**, paste the key.
 | `npm run build` | Typecheck, build client (`dist/client`) and server bundle (`dist/server`) |
 | `npm start` | Run the production bundle (serves API + client) |
 | `npm run cli -- <cmd>` | Operator CLI: `migrate`, `create-admin`, `issue-licence`, `list-licences`, `reset-mfa`, `unlock` |
+| `npm run fund -- <cmd>` | Fund CLI: `check-data`, `backtest`, `gates`, `weekly`, `shield-check` |
 | `npm run vapid:generate` | Generate Web Push keys |
 | `npm run icons` | Regenerate PWA icons |
 
@@ -72,6 +75,7 @@ Register in the app with that email, open **Licence**, paste the key.
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Strategy Engine — where DEMIGOD-SDCRT-v1.0 plugs in](docs/STRATEGY_ENGINE.md)
+- [DEMIGOD Fund — LSDF strategy, Shield, 7 gates, agent team](docs/FUND.md)
 - [AI architecture (chart scanner, DEMI, hybrid)](docs/AI_ARCHITECTURE.md)
 - [Licensing & founder licence](docs/LICENSING.md)
 - [Execution architecture & safety](docs/EXECUTION_ARCHITECTURE.md)

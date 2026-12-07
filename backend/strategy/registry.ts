@@ -3,10 +3,15 @@ import type { DB } from '../db/database';
 import { AppError } from '../errors';
 import { nowIso, uuid } from '../util';
 import type { StrategyDescriptor, StrategyEngine } from './contract';
+import { lsdfV1Strategy } from './lsdf-v1';
 import { placeholderStrategy } from './placeholder';
 
-/** Registered engines. Add DEMIGOD-SDCRT-v1.0 here once implemented (see sdcrt-v1.ts). */
-export const ENGINES: StrategyEngine[] = [placeholderStrategy];
+/**
+ * Registered engines. The placeholder stays the default (STRATEGY_ID) until the owner
+ * activates DEMIGOD-LSDF-v1.0 (STRATEGY_ID=demigod-lsdf or Admin → Strategies).
+ * DEMIGOD-SDCRT-v1.0 (sdcrt-v1.ts) remains an unimplemented slot.
+ */
+export const ENGINES: StrategyEngine[] = [placeholderStrategy, lsdfV1Strategy];
 
 const ACTIVE_KEY = 'ACTIVE_STRATEGY_ID';
 

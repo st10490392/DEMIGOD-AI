@@ -1,0 +1,6 @@
+{
+  "name": "DEMIGOD-LSDF-v1.0",
+  "oneLine": "Fade a sweep of a tracked liquidity pool when an impulsive reversal leaves a Fair Value Gap; enter the retest, stop past the sweep, 2R target.",
+  "whoPays": "Breakout traders and stop-holders: their stops and entries cluster just beyond obvious highs and lows, price is run through that liquidity, then reverses and they lose.",
+  "killIf": "Expectancy after real costs turns negative over 30+ live trades, or the last 20 live trades fall below the worst 5% of backtest runs."
+}

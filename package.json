@@ -17,6 +17,7 @@
     "preview": "vite preview",
     "cli": "tsx backend/cli.ts",
     "cli:prod": "node dist/server/cli.mjs",
+    "fund": "tsx scripts/fund-cli.ts",
     "db:migrate": "tsx backend/cli.ts migrate",
     "icons": "node scripts/generate-icons.mjs",
     "vapid:generate": "node -e \"const w=require('web-push');const k=w.generateVAPIDKeys();console.log('VAPID_PUBLIC_KEY='+k.publicKey);console.log('VAPID_PRIVATE_KEY='+k.privateKey)\""

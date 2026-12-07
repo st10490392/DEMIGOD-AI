@@ -24,8 +24,8 @@ describe('strategy engine contract', () => {
     expect(validateStrategyResult(placeholderStrategy, r, { symbol: 'EURUSD', timeframe: 'M15' }).ok).toBe(true);
   });
 
-  it('only the placeholder is registered — no invented strategy ships', () => {
-    expect(ENGINES.map((e) => e.id)).toEqual(['demigod-placeholder']);
+  it('registers the placeholder (default) and the owner-supplied LSDF engine, never the empty SDCRT slot', () => {
+    expect(ENGINES.map((e) => e.id)).toEqual(['demigod-placeholder', 'demigod-lsdf']);
   });
 
   it('SDCRT v1 integration stub refuses to evaluate until rules are supplied', () => {
